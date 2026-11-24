@@ -28,6 +28,7 @@ import StudyoSohbetKarti from "./StudyoSohbetKarti";
 import SohbetMedyaKarti from "./SohbetMedyaKarti";
 import { kullaniciDurumu, cikisYap } from "../services/kullaniciApi";
 import { sohbetModeliDurumu, sohbetModeliniSimdiGeriYukle, sohbetModeliniVideoyaRagmenYukle } from "../services/studyoApi";
+import { useAsistanAdi, asistanIn } from "../asistanAdi";
 
 // Klon ses süreleri: "42 sn", "2 dk 05 sn"
 const klonSureYaz = (sn) => {
@@ -265,6 +266,7 @@ function TextChat({
   speechSettings,
   ttsSettings,
 }) {
+  const yzAdi = useAsistanAdi();
   const formatGenerationTime = (seconds) => {
     const value = Number(seconds) || 0;
     if (value < 1) return `${Math.round(value * 1000)} ms`;
@@ -1450,7 +1452,7 @@ function TextChat({
         return klon.voice ? { ...normal, klon: { voice: klon.voice, zamanAsimiSn: klon.zamanAsimiSn } } : normal;
       },
       onKlonHata: (err) => {
-        setKlonUyari(`Vega'nın klon sesi kullanılamadı: ${err?.message || err}. Bu yanıtın kalanı normal sesle okunuyor.`);
+        setKlonUyari(`${asistanIn(yzAdi)} klon sesi kullanılamadı: ${err?.message || err}. Bu yanıtın kalanı normal sesle okunuyor.`);
       },
       // Klon hazır değil / meşgul / süre aştı: cümle normal sesle okundu; durum yenilenir
       onKlonDurum: ({ kod }) => {
@@ -2019,7 +2021,7 @@ function TextChat({
                   <div className="chat-empty-icon">
                     <Bot size={30} />
                   </div>
-                  <h3>Vega</h3>
+                  <h3>{yzAdi}</h3>
                   <p>{status.settings?.bulut
                     ? `Şu an bulut modeli seçili (${status.settings.etiket || "Bulut"}). Mesajlarınız sağlayıcıya gönderilir ve onun kuralları geçerlidir. Tamamen yerel çalışmak için yukarıdan bir GGUF modeli seçin.`
                     : "Bu bilgisayarda çalışan, çevrimdışı yapay zekâ asistanınız. Yukarıdan bir GGUF modeli seçip sohbete başlayın - her şey bilgisayarınızda kalır."}</p>
@@ -2070,7 +2072,7 @@ function TextChat({
                     {/* Bubble + stats */}
                     <div className="chat-bubble-wrap">
                       <span className="chat-sender-label">
-                        {message.role === "user" ? "Siz" : "Vega"}
+                        {message.role === "user" ? "Siz" : yzAdi}
                       </span>
                       {message.role === "assistant" && displayReasoning && deepThinkEnabled && (
                         <ChatThinkingSection
@@ -2372,9 +2374,9 @@ function TextChat({
                     cevriliyor: "Söyledikleriniz yazıya çevriliyor…",
                     dusunuyor: "Model yanıt yazıyor… (mikrofon duraklatıldı)",
                     konusuyor: klonUretiyor
-                      ? `Cümle Vega'nın klon sesiyle hazırlanıyor…${klonHazirlik?.ortalamaCumleSn ? ` (bu bilgisayarda cümle başına ~${klonSureYaz(klonHazirlik.ortalamaCumleSn)})` : " İşlemcide bir cümle bir dakikayı bulabilir."} (mikrofon duraklatıldı)`
+                      ? `Cümle ${asistanIn(yzAdi)} klon sesiyle hazırlanıyor…${klonHazirlik?.ortalamaCumleSn ? ` (bu bilgisayarda cümle başına ~${klonSureYaz(klonHazirlik.ortalamaCumleSn)})` : " İşlemcide bir cümle bir dakikayı bulabilir."} (mikrofon duraklatıldı)`
                       : "Yanıt okunuyor… (mikrofon duraklatıldı)",
-                    gorsel: "Görsel üretiliyor, Vega birkaç dakika bellekten çıkarıldı… (mikrofon duraklatıldı)",
+                    gorsel: `Görsel üretiliyor, ${yzAdi} birkaç dakika bellekten çıkarıldı… (mikrofon duraklatıldı)`,
                     duraklatildi: "Dinleme duraklatıldı",
                   }[sesDurumu] || "Hazırlanıyor…"}
                 </span>
@@ -2425,17 +2427,17 @@ function TextChat({
               )}
               {vegaKlonYerel && klonHazirlik?.durum === "yukleniyor" && (
                 <div className="sesli-dokum">
-                  Klon ses hazırlanıyor ({klonSureYaz(klonHazirlik.gecenSn)}{klonHazirlik.olcum?.yuklemeSn ? `; geçen sefer ${klonSureYaz(klonHazirlik.olcum.yuklemeSn)} sürdü` : "; ilk açılış birkaç dakika sürebilir"}). Hazır olana kadar Vega normal sesle konuşuyor.
+                  Klon ses hazırlanıyor ({klonSureYaz(klonHazirlik.gecenSn)}{klonHazirlik.olcum?.yuklemeSn ? `; geçen sefer ${klonSureYaz(klonHazirlik.olcum.yuklemeSn)} sürdü` : "; ilk açılış birkaç dakika sürebilir"}). Hazır olana kadar {yzAdi} normal sesle konuşuyor.
                 </div>
               )}
               {vegaKlonYerel && klonHazirlik?.durum === "hazir" && (
-                <div className="sesli-dokum">Klon ses hazır: Vega'nın Türkçe yanıtları sizin klon sesinizle okunuyor.</div>
+                <div className="sesli-dokum">Klon ses hazır: {asistanIn(yzAdi)} Türkçe yanıtları sizin klon sesinizle okunuyor.</div>
               )}
               {vegaKlonYerel && klonHazirlik?.durum === "mesgul" && (
                 <div className="sesli-dokum">Klon ses önceki cümleyi bitiriyor; bu arada normal sesle okunuyor.</div>
               )}
               {vegaKlonYerel && klonHazirlik?.durum === "hata" && klonHazirlik.hata && (
-                <div className="sesli-hata">{klonHazirlik.hata} Vega normal sesle konuşuyor.</div>
+                <div className="sesli-hata">{klonHazirlik.hata} {yzAdi} normal sesle konuşuyor.</div>
               )}
               {klonUyari && <div className="sesli-hata">{klonUyari}</div>}
               {sesHata && <div className="sesli-hata">{sesHata}</div>}
@@ -2519,7 +2521,7 @@ function TextChat({
                       onClick={() => { setKlonAyarAcik((v) => !v); if (!klonAyarAcik) klonDurumunuYenile(); }}
                       aria-expanded={klonAyarAcik}
                       aria-haspopup="dialog"
-                      title="Ses ayarları: ses örneği toplama ve Vega'nın klon sesi"
+                      title={`Ses ayarları: ses örneği toplama ve ${asistanIn(yzAdi)} klon sesi`}
                     >
                       <SlidersHorizontal size={14} />
                       <span>Ses ayarları</span>
@@ -2577,7 +2579,7 @@ function TextChat({
 
                         <div className="m3-switch-row" style={{ gap: 12, alignItems: "flex-start" }}>
                           <div className="m3-switch-info">
-                            <span className="m3-switch-title">Vega benim sesimle yanıt versin</span>
+                            <span className="m3-switch-title">{yzAdi} benim sesimle yanıt versin</span>
                             <span className="m3-switch-description">
                               {klonMesgul
                                 ? "Kaydediliyor… (açarken OmniVoice kurulumu denetlenir; birkaç saniye sürebilir)"
@@ -2587,7 +2589,7 @@ function TextChat({
                                   ? "Kullanılamıyor: önce bir klon ses oluşturun (yukarıdaki \"Örneklerimden klon oluştur\" ya da Metinden Sese > OmniVoice > Klon sesi ekle)."
                                   : klonVeri.omnivoiceKurulu === null
                                     ? "OmniVoice kurulumu denetleniyor… Anahtarı açabilirsiniz; sunucu açarken yeniden denetler."
-                                    : "Vega'nın Türkçe sesli yanıtları seçtiğiniz klon sesle okunur. Klon hazır değilken ya da bir cümle gecikirse o cümle normal sesle okunur."}
+                                    : `${asistanIn(yzAdi)} Türkçe sesli yanıtları seçtiğiniz klon sesle okunur. Klon hazır değilken ya da bir cümle gecikirse o cümle normal sesle okunur.`}
                             </span>
                           </div>
                           <label className="m3-switch" style={{ flexShrink: 0 }}>
@@ -2598,7 +2600,7 @@ function TextChat({
                               onChange={() => klonAyariKaydet(vegaKlonYerel
                                 ? { vegaKlonSesi: false }
                                 : { vegaKlonSesi: true, vegaKlonDosyasi: vegaKlonDosyasiSecimi, zamanAsimiSn: klonZamanAsimi })}
-                              aria-label="Vega benim sesimle yanıt versin"
+                              aria-label={`${yzAdi} benim sesimle yanıt versin`}
                             />
                             <span className="m3-switch-slider" />
                           </label>

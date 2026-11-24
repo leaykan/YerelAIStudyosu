@@ -128,9 +128,18 @@ module.exports = function modelGuncelleme(ctx) {
   const nesne = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
   function tercihOku() {
     const t = A.jsonOku(TERCIHLER, null) || A.jsonOku(ESKI_TERCIHLER, {});
-    return { atlanan: nesne(t.atlanan), sorma: nesne(t.sorma), pipUygulanan: nesne(t.pipUygulanan) };
+    return { atlanan: nesne(t.atlanan), sorma: nesne(t.sorma), pipUygulanan: nesne(t.pipUygulanan), uyumsuz: nesne(t.uyumsuz) };
   }
-  function tercihYaz(t) { A.jsonYaz(TERCIHLER, { surum: 1, atlanan: t.atlanan, sorma: t.sorma, pipUygulanan: t.pipUygulanan }); }
+  // uyumsuz: { paket -> { surum, neden, imza, tarih } } — doğrulamayı geçemeyen sürüm; kurulu paketler değişip
+  // arka plan denetimi uyumlu bulana (ya da daha yeni bir sürüm çıkana) kadar önerilmez
+  function tercihYaz(t) { A.jsonYaz(TERCIHLER, { surum: 1, atlanan: t.atlanan, sorma: t.sorma, pipUygulanan: t.pipUygulanan, uyumsuz: nesne(t.uyumsuz) }); }
+  // Geliştiricinin denediği sürümler ("denendi" etiketi); dosya yoksa hiçbiri denenmiş sayılmaz
+  function denenmisMi(ad, surum) {
+    const d = A.jsonOku(path.join(__dirname, "denenmis-surumler.json"), {});
+    const l = d && d.pip && Array.isArray(d.pip[ad]) ? d.pip[ad] : [];
+    return l.map(String).includes(String(surum));
+  }
+  const SORUMLULUK = "Bu paket üçüncü taraf yazılımdır; güncelleme sorumluluğu size aittir. Güncellemezseniz uygulama mevcut sürümle çalışmaya devam eder.";
   function onbellekOku() { return A.jsonOku(ONBELLEK, null); }
 
   // --------------------------------------------------------------------------
@@ -374,14 +383,17 @@ module.exports = function modelGuncelleme(ctx) {
     let elle = k.elle;
     if (!elle && !tekerler.length) elle = "Yeni sürümün hazır paketi (wheel) ya da SHA256 özeti yok; kaynak koddan kurulum betiği çalıştırılmaz.";
     if (!elle && !teker) elle = "Yeni sürümün bu işletim sistemi için hazır paketi (wheel) yok.";
+    const denendi = denenmisMi(k.ad, son);
     return {
       id: `pip:${k.ad}`, cesit: "pip", tur: "pip", paketAdi: k.ad, ad: `${k.gosterim} (Python paketi)`, kaynak: "pypi", repo: k.gosterim,
       sayfa: `https://pypi.org/project/${k.ad}/${son}/`, degisiklikAdresi: notAdresi ? String(notAdresi[1]) : `https://pypi.org/project/${k.ad}/#history`,
       eskiSurum: mevcut, yeniSurum: son, eskiTarih: String((eskiDosyalar[0] && eskiDosyalar[0].upload_time_iso_8601) || ""),
       tarih: (teker && teker.tarih) || (tekerler[0] && tekerler[0].tarih) || "", degisenler: [], indirilecekBayt: teker ? teker.boyut : 0,
-      kodDosyalari: [], etkilenen, otomatik: false, elleInceleme: Boolean(elle), testEdilmedi: true, ikinciOnayGerekir: !elle,
-      neden: elle || (`Test edilmeden önerilmez: ${etkilenen.join(", ")} bu sürümle denenmedi.`
-        + (bagimlilikDegisti ? " Yeni sürümün bağımlılık listesi değişmiş; eksik bağımlılık varsa doğrulama başarısız olur." : "")
+      kodDosyalari: [], etkilenen, otomatik: false, elleInceleme: Boolean(elle), testEdilmedi: !denendi, denendi, ikinciOnayGerekir: !elle,
+      sorumluluk: SORUMLULUK, gerekler: bagimliliklar(yeni),
+      neden: elle ? `${elle} Güncellemeniz gerekmiyor; mevcut sürüm çalışmaya devam eder.`
+        : ((denendi ? `Bu sürüm geliştirici tarafından denendi (${etkilenen.join(", ")}).` : `Bu sürüm denenmedi: ${etkilenen.join(", ")} bu sürümle denenmedi.`)
+        + (bagimlilikDegisti ? " Yeni sürümün bağımlılık listesi değişmiş." : "")
         + " Kurulumdan sonra modüller ve bağımlılıklar denetlenir; sorun çıkarsa önceki sürüm geri kurulur."),
     };
   }
@@ -397,15 +409,108 @@ module.exports = function modelGuncelleme(ctx) {
       } catch (_) {}
     }
     const t = tercihOku();
+    const adaylar = [];
     for (const k of pipSabitlemeleri(OZ.OZELLIKLER, (id) => kurulu.has(id)).values()) {
       try {
         const r = await pipDenetle(k, t);
-        if (r) sonuc.guncellemeler.push(r);
+        if (!r) continue;
+        // Uygulama içinden kurulamayanlar (ör. PyTorch kendi deposundan): kullanıcıdan iş beklenmez, yalnızca bilgi
+        if (r.elleInceleme) { (sonuc.bilgiler = sonuc.bilgiler || []).push(r); continue; }
+        adaylar.push(r);
       } catch (err) {
         if (A.agHatasiMi(err)) return; // PyPI'ya ulaşılamıyor: pip denetimi sessizce atlanır, modeller etkilenmez
         sonuc.hatalar.push({ id: `pip:${k.ad}`, hata: err.message || String(err) });
       }
     }
+    // Arka plan uyumluluk denetimi (çevrimdışı, kurulu paketlerin bildirdiği bağımlılık koşullarıyla): uyumsuz sürüm
+    // önerilmez, "bekleyen" olarak tutulur; koşullar değişip uyumlu hale gelince önerilir
+    const u = adaylar.length ? await uyumlulukDenetle(adaylar) : null;
+    let degisti = false;
+    for (const r of adaylar) {
+      const sorun = u && u.sonuc ? (u.sonuc[r.paketAdi] || []) : [];
+      const once = t.uyumsuz[r.paketAdi];
+      if (sorun.length) {
+        (sonuc.bekleyenler = sonuc.bekleyenler || []).push({ ...r, bekleme: `Şu an kurulu paketlerle uyumsuz: ${sorun.slice(0, 3).join("; ")}. Uyumlu hale gelince önerilecek.` });
+        continue;
+      }
+      if (once && once.surum === r.yeniSurum) {
+        if (!u || !u.imza || u.imza === once.imza) {
+          (sonuc.bekleyenler = sonuc.bekleyenler || []).push({ ...r, bekleme: `Önceki denemede doğrulanamadı (${String(once.neden || "").slice(0, 200)}). Kurulu paketler değişince yeniden denetlenecek.` });
+          continue;
+        }
+        // Kurulu paketler değişti ve bağımlılıklar uygun görünüyor: yeniden önerilir
+        r.oncekiDeneme = `Bu sürüm daha önce doğrulanamamıştı; kurulu paketler değiştiği için yeniden öneriliyor.`;
+        delete t.uyumsuz[r.paketAdi];
+        degisti = true;
+      }
+      sonuc.guncellemeler.push(r);
+    }
+    if (degisti) tercihYaz(t);
+  }
+
+  // Aday sürümlerin bağımlılık uyumunu yerel Python'da (ağsız) denetler.
+  // Dönüş: { imza: kurulu paketlerin özeti, sonuc: { paket -> [sorun...] } } ya da null (denetlenemedi)
+  const UYUM_BETIGI = [
+    "import json, sys, re, hashlib",
+    "from importlib import metadata as md",
+    "try:",
+    "    from packaging.requirements import Requirement",
+    "    from packaging.version import Version",
+    "except Exception:",
+    "    from pip._vendor.packaging.requirements import Requirement",
+    "    from pip._vendor.packaging.version import Version",
+    "n = lambda s: re.sub(r'[-_.]+', '-', str(s)).lower()",
+    "def gecerli(req):",
+    "    try:",
+    "        return (not req.marker) or req.marker.evaluate({'extra': ''})",
+    "    except Exception:",
+    "        return False",
+    "kurulu, isteyen = {}, {}",
+    "for d in md.distributions():",
+    "    ad = d.metadata['Name']",
+    "    if not ad: continue",
+    "    kurulu[n(ad)] = d.version",
+    "    for r in (d.requires or []):",
+    "        try: q = Requirement(r)",
+    "        except Exception: continue",
+    "        if gecerli(q): isteyen.setdefault(n(q.name), []).append((n(ad), q.specifier))",
+    "adaylar = json.load(open(sys.argv[1], encoding='utf-8'))",
+    "sonuc = {}",
+    "for a in adaylar:",
+    "    ad, s = n(a['ad']), []",
+    "    try: v = Version(a['surum'])",
+    "    except Exception: sonuc[a['ad']] = []; continue",
+    "    for kim, kosul in isteyen.get(ad, []):",
+    "        if kim != ad and str(kosul) and not kosul.contains(v, prereleases=True): s.append(kim + ' paketi ' + ad + str(kosul) + ' istiyor')",
+    "    for r in a.get('gerekler', []):",
+    "        try: q = Requirement(r)",
+    "        except Exception: continue",
+    "        if not gecerli(q): continue",
+    "        kv = kurulu.get(n(q.name))",
+    "        if kv is None: s.append(q.name + ' kurulu değil')",
+    "        elif str(q.specifier):",
+    "            try:",
+    "                if not q.specifier.contains(Version(kv), prereleases=True): s.append(q.name + str(q.specifier) + ' gerekiyor (kurulu ' + kv + ')')",
+    "            except Exception: pass",
+    "    sonuc[a['ad']] = sorted(set(s))",
+    "imza = hashlib.sha256(json.dumps(sorted(kurulu.items())).encode()).hexdigest()[:16]",
+    "print('YAS_UYUM ' + json.dumps({'imza': imza, 'sonuc': sonuc}))",
+  ].join("\n");
+  async function uyumlulukDenetle(adaylar) {
+    const dosya = path.join(ROOT, "app", "cache", `uyum-${crypto.randomBytes(4).toString("hex")}.json`);
+    try {
+      fs.mkdirSync(path.dirname(dosya), { recursive: true });
+      fs.writeFileSync(dosya, JSON.stringify(adaylar.map((r) => ({ ad: r.paketAdi, surum: r.yeniSurum, gerekler: r.gerekler || [] }))), "utf8");
+      const r = await pythonCalistir(["-c", UYUM_BETIGI, dosya], { zamanAsimiMs: 120000 });
+      const satir = String(r.cikti || "").split(/\r?\n/).find((x) => x.startsWith("YAS_UYUM "));
+      if (r.kod !== 0 || !satir) { gunluk(`uyumluluk denetlenemedi: ${sonSatirlar(r.cikti, 2)}`); return null; }
+      return JSON.parse(satir.slice(9));
+    } catch (err) { gunluk(`uyumluluk denetlenemedi: ${err.message || err}`); return null; }
+    finally { try { fs.unlinkSync(dosya); } catch (_) {} }
+  }
+  async function kuruluImza() {
+    const u = await uyumlulukDenetle([]);
+    return u && u.imza ? u.imza : "";
   }
 
   function varsayilanPythonCalistir(argumanlar, { zamanAsimiMs = 30 * 60 * 1000, kurulum = false } = {}) {
@@ -503,9 +608,15 @@ module.exports = function modelGuncelleme(ctx) {
         const tamam = gk.kod === 0 && (await pipSurumu(sabit.ad)) === r.eskiSurum;
         geri = tamam ? `Önceki sürüm (${r.eskiSurum}) geri kuruldu.` : `ÖNCEKİ SÜRÜM GERİ KURULAMADI; özelliği Ayarlar'dan yeniden kurun. (${sonSatirlar(gk.cikti, 2)})`;
       }
-      throw new Error(`${hata} ${geri}`);
+      try {
+        const tu = tercihOku();
+        tu.uyumsuz[sabit.ad] = { surum: r.yeniSurum, neden: hata.slice(0, 400), imza: await kuruluImza(), tarih: new Date(simdi()).toISOString() };
+        tercihYaz(tu);
+      } catch (_) {}
+      throw new Error(`${hata} ${geri} Bu sürüm, kurulu paketler değişip uyumlu hale gelene kadar yeniden önerilmeyecek.`);
     }
     const t = tercihOku();
+    delete t.uyumsuz[sabit.ad];
     t.pipUygulanan[sabit.ad] = { surum: r.yeniSurum, kodSurumu: sabit.surum, oncekiSurum: r.eskiSurum, guncellendi: new Date(simdi()).toISOString() };
     tercihYaz(t);
     for (const id of sabit.ozellikler) { try { const p = OZ.ozellikKuruluMu && OZ.ozellikKuruluMu(id, true); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
@@ -585,7 +696,17 @@ module.exports = function modelGuncelleme(ctx) {
       if (g.cesit === "paket" && OZ && OZ.PAKETLER && OZ.PAKETLER[g.paket] && OZ.PAKETLER[g.paket].surum === g.yeniSurum) return false;
       return true;
     });
-    return { ok: true, denetleniyor: denetim.suruyor, sonDenetim: o.sonDenetim, guncellemeler, sorulmayan, mesgul: mesgulMu() };
+    // Denetimden sonra doğrulamayı geçemeyenler listeden çıkar, bekleyenlere geçer
+    const bekleyenler = Array.isArray(o.bekleyenler) ? [...o.bekleyenler] : [];
+    const kalan = guncellemeler.filter((g) => {
+      const u = g.cesit === "pip" && t.uyumsuz[g.paketAdi];
+      if (u && u.surum === g.yeniSurum) { bekleyenler.push({ ...g, bekleme: `Doğrulanamadı (${String(u.neden || "").slice(0, 200)}). Kurulu paketler değişince yeniden denetlenecek.` }); return false; }
+      return true;
+    });
+    const uygulandi = (g) => t.pipUygulanan[g.paketAdi] && t.pipUygulanan[g.paketAdi].surum === g.yeniSurum;
+    return { ok: true, denetleniyor: denetim.suruyor, sonDenetim: o.sonDenetim, guncellemeler: kalan, sorulmayan, mesgul: mesgulMu(),
+      bilgiler: (Array.isArray(o.bilgiler) ? o.bilgiler : []).filter((g) => !uygulandi(g)),
+      bekleyenler: bekleyenler.filter((g) => !uygulandi(g)) };
   }
 
   // --------------------------------------------------------------------------

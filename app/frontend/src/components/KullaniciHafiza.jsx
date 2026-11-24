@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { UserRound, Brain, Trash2, Plus, LogOut, RefreshCw, ShieldCheck, KeyRound } from "lucide-react";
 import { kullaniciDurumu, kullaniciOlustur, cikisYap, sifreDegistir, hafizaGetir, hafizaAyar, hafizaNot, hafizaTemizle, hafizaTara, kullaniciListesi, kullaniciYonet } from "../services/kullaniciApi";
+import { asistanAdiAl, asistanIn } from "../asistanAdi";
 
 const kutu = { display: "flex", flexDirection: "column", gap: 4, fontSize: "0.82rem" };
 
@@ -50,7 +51,7 @@ export default function KullaniciHafiza({ showAlert, showConfirm }) {
       {!durum.kurulum && (
         <>
           <p style={{ margin: 0, fontSize: "0.85rem", opacity: 0.9 }}>
-            Bir kullanıcı oluşturursanız sohbet geçmişiniz şifreyle korunur ve Vega önceki sohbetlerinizden kısa notlar tutarak sizi tanır (kişisel hafıza).
+            Bir kullanıcı oluşturursanız sohbet geçmişiniz şifreyle korunur ve {asistanAdiAl()} önceki sohbetlerinizden kısa notlar tutarak sizi tanır (kişisel hafıza).
             Mevcut sohbet geçmişiniz ilk kullanıcıya aktarılır. Her şey yalnızca bu bilgisayarda kalır.
           </p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
@@ -122,7 +123,7 @@ export default function KullaniciHafiza({ showAlert, showConfirm }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--md-sys-color-outline-variant)", paddingTop: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Brain size={16} /> <b>Kişisel hafıza</b></div>
               <p style={{ margin: 0, fontSize: "0.8rem", opacity: 0.85 }}>
-                Adınızı ya da "unutma / hatırla" dediğiniz bilgileri Vega anında not eder. Ayrıca bir sohbet bittiğinde (yaklaşık 1,5 dk sonra) yerel model sohbeti kısa notlara özetler. Yeni sohbette Vega bu notlarla başlar.
+                Adınızı ya da "unutma / hatırla" dediğiniz bilgileri {asistanAdiAl()} anında not eder. Ayrıca bir sohbet bittiğinde (yaklaşık 1,5 dk sonra) yerel model sohbeti kısa notlara özetler. Yeni sohbette {asistanAdiAl()} bu notlarla başlar.
                 Notları buradan düzeltebilir ya da silebilirsiniz.
               </p>
               <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.85rem" }}>

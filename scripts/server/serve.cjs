@@ -8195,7 +8195,7 @@ async function studyoBellekBosalt(tur, is) {
   }
   // Sohbet yanıtları ve kısa model istekleri (ör. tarif çevirisi) bitmeden model kapatılmaz: sayaç 1,5 sn boyunca
   // sıfır kalmalı (yanıt biter bitmez gelen yeni istek de yarıda kesilmesin). En fazla 15 dk beklenir.
-  if (aktifSohbetAkisi > 0) asama("Vega'nın yanıtı bitince sohbet modeli bellekten çıkarılacak");
+  if (aktifSohbetAkisi > 0) asama("Asistanın yanıtı bitince sohbet modeli bellekten çıkarılacak");
   for (let sakin = 0, son = Date.now() + 15 * 60 * 1000; sakin < 4 && Date.now() < son;) {
     if (iptal()) return;
     await bekle(400);
@@ -8404,7 +8404,7 @@ async function vegaGorselUret(id, istem, buyut, modelAdi) {
   const dosya = `0000-${ad}.json`;
   try {
     if (llmReady || llmProc) {
-      kayit.asama = "Vega bellekten çıkarılıyor";
+      kayit.asama = "Sohbet modeli bellekten çıkarılıyor";
       await runExclusiveLlmOperation(() => killLlm());
     }
     // Hızlandırıcı yalnızca damıtılmamış SD 1.5 modellerinde; diğerleri kendi varsayılanlarıyla

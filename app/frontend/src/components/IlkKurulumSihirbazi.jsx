@@ -16,6 +16,7 @@ import {
   Volume2, Cloud, Mic, HardDrive, MemoryStick, Monitor, Loader2, Info, MessageSquare, Bot, RotateCcw,
   Image as ImageIcon, AudioLines, Zap, ShieldCheck,
 } from "lucide-react";
+// (karşılama metninde asistanın adı henüz verilmediği için ad geçmez)
 
 const ADIMLAR = ["Hoş geldiniz", "Bilgisayarınız", "Önerilen modeller", "Kurulum", "Yapay zekânız", "İsteğe bağlı", "Hazır"];
 const A = { HOS: 0, BILGISAYAR: 1, MODELLER: 2, KURULUM: 3, YAPAY_ZEKA: 4, OPSIYONEL: 5, HAZIR: 6 };
@@ -56,6 +57,30 @@ function varsayilanMi(istem, ad) {
   const s = String(istem || "").trim();
   return !s || ESKI_VARSAYILAN_ISTEMLER.includes(s) || s === onerilenSistemMesaji(ad).trim() || s === onerilenSistemMesaji(VARSAYILAN_YZ_ADI).trim();
 }
+// Kişisel ad içeren eski kalıp ("<Ad>'in bilgisayarında") genel ifadeye çevrilir: kuranın ya da başka bir kurulumun
+// adı sistem mesajında kalmasın
+const KISISEL_BILGISAYAR = /(?:\p{Lu}\p{L}*\s)?\p{L}+['’](?:in|ın|un|ün|nin|nın|nun|nün) bilgisayarında/gu;
+// Sunucudan ya da eski tarayıcı belleğinden gelen sohbet ayarını düzeltir. kurulumAdi: bu kurulumun sihirbazında verilen ad.
+export function sohbetAyariDuzelt(ayar, kurulumAdi) {
+  const a = { ...(ayar || {}) };
+  a.enableThinking = a.enableThinking === true;
+  if (!a.maxTokens || a.maxTokens === 384) a.maxTokens = 1024;
+  a.responseTokenMode = a.responseTokenMode || "auto";
+  let ad = adTemizle(a.assistantName) || VARSAYILAN_YZ_ADI;
+  const yeniAd = adTemizle(kurulumAdi);
+  if (yeniAd && yeniAd !== ad) {
+    a.systemPrompt = varsayilanMi(a.systemPrompt, ad) ? onerilenSistemMesaji(yeniAd) : adiIstemeYaz(a.systemPrompt, yeniAd);
+    ad = yeniAd;
+  }
+  let istem = String(a.systemPrompt || "");
+  if (!istem.trim() || ESKI_VARSAYILAN_ISTEMLER.includes(istem.trim())) istem = onerilenSistemMesaji(ad);
+  istem = istem.replace(KISISEL_BILGISAYAR, "bu bilgisayarda").replace(/(^|[.!?]\s+)bu bilgisayarda/g, "$1Bu bilgisayarda");
+  a.systemPrompt = istem;
+  a.assistantName = ad;
+  return a;
+}
+// Arayüzde gösterilecek asistan adı
+export function asistanAdi(ayar) { return adTemizle(ayar && ayar.assistantName) || VARSAYILAN_YZ_ADI; }
 const OPSIYONEL_SIMGE = { muzik: Music, video: Video, sesler: Volume2, stt: Mic, bulut: Cloud, modeller: HardDrive };
 const KATEGORI_SIMGE = { sohbet: MessageSquare, stt: Mic, tts: Volume2, gorsel: ImageIcon, muzik: Music, efekt: AudioLines, video: Video };
 
@@ -397,7 +422,7 @@ export default function IlkKurulumSihirbazi({ showConfirm, setActiveTab, textSet
           {adim === A.HOS && (
             <>
               <p style={{ color: "var(--md-sys-color-on-surface)", fontSize: "1rem" }}>
-                <b>Yerel AI Stüdyosu'na hoş geldiniz.</b> Her şey bu bilgisayarda çalışır: sohbet asistanı Vega, konuşma tanıma,
+                <b>Yerel AI Stüdyosu'na hoş geldiniz.</b> Her şey bu bilgisayarda çalışır: sohbet asistanı, konuşma tanıma,
                 Türkçe seslendirme, görsel, müzik ve video üretimi. İnternet yalnızca model indirirken ve siz web aramasını açtığınızda kullanılır.
               </p>
               <p>

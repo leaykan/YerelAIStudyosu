@@ -10,6 +10,7 @@ import {
   klonOrnekleriSil,
   klonSil,
 } from "../services/klonApi";
+import { asistanAdiAl, asistanIn } from "../asistanAdi";
 
 const kucukDugme = { height: 30, padding: "0 10px", fontSize: "0.8rem" };
 const ikonDugme = { height: 30, width: 30, padding: 0 };
@@ -127,7 +128,7 @@ export default function KlonSesleri({ showAlert, showConfirm, onDegisti }) {
               ) : (
                 <span style={{ fontWeight: 700, flex: 1, minWidth: 120 }}>{k.ad}</span>
               )}
-              {vegaDosyasi === k.dosya && <span className="status-chip">Vega'nın sesi</span>}
+              {vegaDosyasi === k.dosya && <span className="status-chip">{asistanIn()} sesi</span>}
               <span style={{ fontSize: "0.76rem", opacity: 0.8, display: "inline-flex", alignItems: "center", gap: 4 }}
                 title={`Onay kaydı: ${tarihYaz(k.onay?.tarih)}${k.onay?.izinTarihi ? ` · izin tarihi: ${tarihYaz(k.onay.izinTarihi)}` : ""} · ${k.onay?.surum || ""}`}>
                 <ShieldCheck size={13} /> {k.onay?.sesSahibi === "baskasi" ? `Ses sahibi: ${k.onay.sesSahibiAdi}` : "Kendi sesim"}

@@ -47,6 +47,7 @@ import ModelArama from "./ModelArama";
 const ESKI_HF_ARAMA = false;
 import { kisaBoyut, modelKuruluyorMu, muzikModelleri, studyoModelSil, videoModelleri } from "../services/studyoApi";
 import { BuBilgisayardaSatiri, DonanimRozeti, GizliKurulumKutusu, kutuphaneDonanimNotu, studyoKurulumBaslat, tumlesikGpuMu, useKurulumTakibi } from "./StudyoOrtak";
+import { asistanAdiAl, asistanIn } from "../asistanAdi";
 
 const MODEL_FILTERS = [
   { id: "vision", label: "Görüntü Anlama" },
@@ -1936,7 +1937,7 @@ Bunun yerine Simülasyon Modunda devam edilsin mi?`, confirmLabel: "Devam Et" })
             <div>
               <h4 style={{ fontWeight: 700 }}>Etkin Metinden Sese Modeli: {localModels.find((m) => m.filename === activeTtsModel)?.name || activeTtsModel}</h4>
               <p style={{ fontSize: "0.85rem", marginTop: "2px", opacity: 0.9 }}>
-                Vega'nın sesli yanıtları ve Metinden Sese sayfası bu sesi kullanır. Başka bir ses yüklediğinizde her yerde o kullanılır.
+                {asistanIn()} sesli yanıtları ve Metinden Sese sayfası bu sesi kullanır. Başka bir ses yüklediğinizde her yerde o kullanılır.
               </p>
               {backendInfo.ttsBackendMode && (
                 <div style={{ display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>

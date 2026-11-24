@@ -4,6 +4,21 @@ Bu belge, **Yerel AI Stüdyosu**'nun temel aldığı DD:YZ "Sansürsüz Lokal AI
 neleri değiştirdiğini özetler. Bu çatal leaykan ve Claude (Anthropic) tarafından geliştirildi (Eylül–Kasım 2026); asıl sahip ve ana geliştirici DD:YZ (Tech Jarves)'tir.
 Orijinal geliştirici bu değişiklikleri dilediği gibi kullanabilir.
 
+## 1.0.3 (hazırlanıyor)
+
+- **Kurulum yeri:** Kurulum.bat'ta başka bir sürücüye (D:, E: ...) kurma seçeneği; alt klasör yazılabilir (ör. `Uygulamalar\YerelAIStudyosu`).
+  Türkçe karakter uyarısı artık sorunun klasör adında mı yoksa seçilen konumun yolunda mı olduğunu söylüyor; "Hayır" denince yeni ad
+  ya da yeni konum soruluyor. Kurulum başlamadan önce seçilen yer gösterilip onay alınıyor.
+- **USB kurulumu:** ağ kalkanının bu bilgisayara ve sürücü harfine bağlı olduğu, başka bilgisayarda yeniden kurulacağı açıkça yazılıyor.
+- **Asistan adı:** arayüz artık sabit "Vega" yerine kurulumda verilen adı gösteriyor (sohbet başlığı, mesaj etiketi, klon ses metinleri).
+- **Sohbet ayarları sunucuda:** sistem mesajı, asistan adı ve model ayarları tarayıcıda değil, bu kurulumda ve kullanıcı başına
+  şifreli tutuluyor; aynı tarayıcıdaki başka bir kurulum ya da kullanıcı birbirinin ayarını görmüyor. Eski ayarlardaki kişisel
+  ad içeren ifade ("<ad>'in bilgisayarında") genel ifadeye çevriliyor.
+- **Python paketi güncellemeleri:** her güncellemede sorumluluk uyarısı ("güncellemezseniz uygulama mevcut sürümle çalışır") ve
+  "DENENDİ / DENENMEMİŞ" etiketi. Uygulama içinden kurulamayan paketler (ör. PyTorch) artık işlem beklemiyor, bilgi olarak
+  gösteriliyor. Kurulu paketlerle uyumsuz sürümler arka planda denetleniyor; uyumlu hale gelince öneriliyor. Doğrulamayı
+  geçemeyen sürüm, kurulu paketler değişene kadar yeniden önerilmiyor.
+
 ## 1.0.2
 
 - **Ağ kalkanı ve ağ gözcüsü (Windows):** modelleri çalıştıran motorlar internete çıkamaz (Windows Güvenlik Duvarı; kurulumda bir

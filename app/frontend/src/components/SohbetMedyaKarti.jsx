@@ -13,6 +13,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AudioLines, Clapperboard, Download, ExternalLink, LoaderCircle, Music, X } from "lucide-react";
 import { dosyaIndir, muzikModelleri, sekmeAc, studyoIptal, studyoIsDurumu, studyoVegaBaslat, videoModelleri } from "../services/studyoApi";
+import { asistanAdiAl, asistanIn } from "../asistanAdi";
 
 const BITTI = new Set(["tamam", "hata", "iptal", "kayip"]);
 const TUR_BILGI = {
@@ -159,7 +160,7 @@ function ModelSecimi({ is, bilgi, sohbetMesgul, onSec, onVazgec }) {
       )}
       {is.tur === "video" && (
         <div style={{ ...kucukYazi, fontSize: "0.72rem", lineHeight: 1.4 }}>
-          Üretim başlayınca sohbet modeli geçici olarak bellekten çıkarılır ve video bitince otomatik geri yüklenir; bu sırada Vega yanıt veremez.
+          Üretim başlayınca sohbet modeli geçici olarak bellekten çıkarılır ve video bitince otomatik geri yüklenir; bu sırada {asistanAdiAl()} yanıt veremez.
           {secili && onerilmezMi(secili) ? " Ekran kartı olmadan video saatler sürebilir; istediğiniz an iptal edebilirsiniz." : ""}
         </div>
       )}
@@ -171,7 +172,7 @@ function ModelSecimi({ is, bilgi, sohbetMesgul, onSec, onVazgec }) {
             onSec(secim, tabanGoster ? taban : "");
           }}>Seç</button>
         <button type="button" className="vega-model-vazgec" onClick={onVazgec}>Vazgeç</button>
-        {sohbetMesgul && <span style={{ ...kucukYazi, fontSize: "0.72rem" }}>Vega'nın yanıtı bitince seçebilirsiniz.</span>}
+        {sohbetMesgul && <span style={{ ...kucukYazi, fontSize: "0.72rem" }}>{asistanIn()} yanıtı bitince seçebilirsiniz.</span>}
       </div>
     </div>
   );
@@ -303,7 +304,7 @@ export default function SohbetMedyaKarti({ is, sohbetMesgul = false, onGuncelle,
     : durum === "calisiyor" ? (o.asama || "Üretiliyor") : "";
   const videoNotu = tur === "video" && isVar && !isBitti
     ? (sohbetModeli?.durum === "bekliyor"
-      ? "Sohbet modeli video üretimi için geçici olarak bellekten çıkarıldı; video bitince otomatik geri yüklenecek. Bu sırada Vega yanıt veremez."
+      ? `Sohbet modeli video üretimi için geçici olarak bellekten çıkarıldı; video bitince otomatik geri yüklenecek. Bu sırada ${asistanAdiAl()} yanıt veremez.`
       : "Sohbet modeli, video başlarken geçici olarak bellekten çıkarılacak ve video bitince otomatik geri yüklenecek.")
     : "";
 

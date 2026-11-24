@@ -786,7 +786,7 @@ module.exports = function ilkKurulumAltyapisi(ctx) {
     kuyruk.asama = "EMA: ses modeli indiriliyor (~34 MB) ve deneniyor";
     fs.mkdirSync(EMA_KLASOR, { recursive: true });
     const deneme = path.join(EMA_KLASOR, "deneme.wav");
-    const py = "import os; from ema_lightning import EMA; s=EMA().say('Kurulum tamamlandı. Merhaba, ben Vega.', path=os.environ['YAS_WAV'], sample_rate=24000); print(round(s.duration, 1))";
+    const py = "import os; from ema_lightning import EMA; s=EMA().say('Kurulum tamamlandı. Merhaba.', path=os.environ['YAS_WAV'], sample_rate=24000); print(round(s.duration, 1))";
     // EMA modeli ilk çalıştırmada iner: bu yüzden ağa çıkabilen kurulum kopyasıyla çalıştırılır (sonraki kullanım çevrimdışı)
     const r = await calistir(kurulumPython(), ["-c", py], {
       env: pipEnv({ HF_HOME: path.join(EMA_KLASOR, "hf"), HF_HUB_DISABLE_TELEMETRY: "1", YAS_WAV: deneme }),

@@ -120,15 +120,105 @@ function YolHatasi {
 }
 
 function AsciiDisiVar { param([string]$s) return ($s -match '[^\x20-\x7E]') }
+# Türkçe harfleri İngilizce karşılığına çevirir (Türkçe klavyede Shift+i "İ" yazar; "AİStudyo" -> "AIStudyo")
+function AsciiYap {
+    param([string]$s)
+    $kaynak = 'çÇğĞıİöÖşŞüÜâÂîÎûÛ'
+    $hedef  = 'cCgGiIoOsSuUaAiIuU'
+    $b = New-Object Text.StringBuilder
+    foreach ($ch in $s.ToCharArray()) { $i = $kaynak.IndexOf($ch); if ($i -ge 0) { [void]$b.Append($hedef[$i]) } elseif ([int]$ch -ge 0x20 -and [int]$ch -le 0x7E) { [void]$b.Append($ch) } else { [void]$b.Append('_') } }
+    return $b.ToString()
+}
 
-function KlasorAdiSor {
-    for ($deneme = 1; $deneme -le 5; $deneme++) {
-        $ad = (Sor 'Klasör adı (yoksa oluşturulur)' $VarsayilanKlasorAdi).Trim('"').Trim()
-        $h = KlasorAdiHatasi $ad
-        if (-not $h) { return $ad }
-        Hata $h
+# Seçilen konumun altına klasör adı sorar (alt klasör de yazılabilir). Hayır denirse yeni ad sorar.
+# Sorun konumun kendisindeyse boş döner (menüye dönülür).
+function KonumSor {
+    param([string]$Kok)
+    if (AsciiDisiVar $Kok) {
+        Yaz ''
+        Uyari "Seçtiğiniz konumun yolunda Türkçe ya da İngilizce dışı karakter var: $Kok"
+        Uyari 'Bazı yapay zekâ motorları böyle yollardaki dosyaları açamayabilir. Klasör adı İngilizce olsa da yol bu konumdan geçer.'
+        if (-not (EvetMi 'Yine de bu konum kullanılsın mı? (Hayır: başka bir yer seçersiniz, ör. [2] D:\)' $false)) { return '' }
     }
-    throw 'Geçerli bir klasör adı girilmedi.'
+    Yaz "  Klasör $Kok içinde oluşturulur. Alt klasör de yazabilirsiniz (ör. Uygulamalar\$VarsayilanKlasorAdi)."
+    for ($deneme = 1; $deneme -le 5; $deneme++) {
+        $ad = (Sor 'Klasör adı (yoksa oluşturulur)' $VarsayilanKlasorAdi).Trim('"').Trim().Trim('\')
+        $parcalar = @($ad.Split('\') | Where-Object { $_ -ne '' })
+        $h = $null
+        if ($parcalar.Count -eq 0) { $h = 'Klasör adı boş olamaz.' }
+        foreach ($p in $parcalar) { if (-not $h) { $ph = KlasorAdiHatasi $p; if ($ph) { $h = "'$p': $ph" } } }
+        if ($h) { Hata $h; continue }
+        $yol = [IO.Path]::GetFullPath([IO.Path]::Combine($Kok, ($parcalar -join '\')))
+        if (AsciiDisiVar ($parcalar -join '\')) {
+            Uyari "Klasör adında Türkçe ya da İngilizce dışı karakter var (ç, ğ, ı, İ, ö, ş, ü...): $yol"
+            Uyari 'Bazı yapay zekâ motorları böyle yollardaki dosyaları açamayabilir. (Türkçe klavyede Shift+i büyük "İ" yazar.)'
+            $oneri = AsciiYap ($parcalar -join '\')
+            if (-not (KlasorAdiHatasi (Split-Path -Leaf $oneri)) -and (EvetMi "Bunun yerine '$oneri' kullanılsın mı? (Hayır: başka bir ad yazarsınız)" $true)) {
+                return [IO.Path]::GetFullPath([IO.Path]::Combine($Kok, $oneri))
+            }
+            if (-not (EvetMi 'Yazdığınız adla kurulsun mu? (Hayır: başka bir ad yazarsınız)' $false)) { continue }
+        }
+        return $yol
+    }
+    return ''
+}
+
+function TamYolSor {
+    for ($deneme = 1; $deneme -le 5; $deneme++) {
+        $c = (Sor "Tam klasör yolu (ör. D:\$VarsayilanKlasorAdi)" '').Trim('"').Trim()
+        $h = YolHatasi $c
+        if ($h) { Hata $h; continue }
+        $yol = [IO.Path]::GetFullPath($c)
+        if (AsciiDisiVar $yol) {
+            Uyari 'Bu yolda Türkçe ya da İngilizce dışı karakter var (ç, ğ, ı, İ, ö, ş, ü...). Bazı yapay zekâ motorları böyle yollardaki dosyaları açamayabilir.'
+            if (-not (EvetMi 'Yine de bu yola kurulsun mu? (Hayır: başka bir yol yazarsınız)' $false)) { continue }
+        }
+        return $yol
+    }
+    return ''
+}
+
+# Sürücü seçtirir. $Tasinabilir: yalnızca USB / harici; değilse Windows sürücüsü dışındaki yerel sürücüler.
+function SurucuSec {
+    param([bool]$Tasinabilir)
+    $sistem = $env:SystemDrive.TrimEnd('\').ToUpper()
+    $liste = @()
+    foreach ($d in (Get-CimInstance Win32_LogicalDisk -ErrorAction SilentlyContinue)) {
+        $harf = ([string]$d.DeviceID).ToUpper()
+        if (-not $d.Size) { continue }
+        $usbMu = ($d.DriveType -eq 2)
+        if ($d.DriveType -eq 3) {
+            # Harici USB diskler Windows'ta "sabit disk" görünür; veri yolu USB ise taşınabilir say
+            try {
+                $bolum = Get-Partition -DriveLetter $harf.TrimEnd(':') -ErrorAction Stop
+                $disk = $bolum | Get-Disk -ErrorAction Stop
+                if ([string]$disk.BusType -eq 'USB') { $usbMu = $true }
+            } catch {}
+        }
+        if ($Tasinabilir) { if ($usbMu -and $harf -ne $sistem) { $liste += $d } }
+        elseif ($d.DriveType -eq 3 -and -not $usbMu -and $harf -ne $sistem) { $liste += $d }
+    }
+    if ($liste.Count -eq 0) {
+        if ($Tasinabilir) { Hata 'Takılı bir USB bellek ya da harici disk bulunamadı. Sürücüyü takın ve yeniden seçin.' }
+        else { Hata 'Windows sürücüsü dışında yerel bir sürücü bulunamadı. [1] ya da [4] ile seçin.' }
+        return $null
+    }
+    Yaz ''
+    if ($Tasinabilir) { Yaz '  Bulunan taşınabilir sürücüler:' White } else { Yaz '  Bulunan sürücüler:' White }
+    $i = 0
+    $onerilen = '1'
+    foreach ($d in $liste) {
+        $i++
+        $etiket = [string]$d.VolumeName
+        if (-not $etiket) { $etiket = '(adsız)' }
+        $not = ''
+        if ($batKlasoru -and $batKlasoru.ToUpper().StartsWith(([string]$d.DeviceID).ToUpper())) { $not = '  <- kurulum dosyası bu sürücüde'; $onerilen = "$i" }
+        Yaz ("    [{0}] {1}  {2,-14} {3,-6}  boş {4} / {5}{6}" -f $i, $d.DeviceID, $etiket, $d.FileSystem, (GBYaz $d.FreeSpace), (GBYaz $d.Size), $not)
+    }
+    $s = Sor 'Hangi sürücü?' $onerilen
+    $n = 0
+    if (-not [int]::TryParse($s, [ref]$n) -or $n -lt 1 -or $n -gt $liste.Count) { Hata "Geçersiz seçim: $s"; return $null }
+    return $liste[$n - 1]
 }
 
 function Indir {
@@ -412,99 +502,55 @@ try {
     } else {
     Yaz ''
     Yaz '  Nereye kurulsun?' White
-    Yaz "    [1] Bu bilgisayara, kullanıcı klasörünüze (önerilen):  $profil\<klasör adı>"
-    Yaz '    [2] USB bellek / harici diske (taşınabilir: başka bir Windows bilgisayarda da çalışır)'
-    Yaz '    [3] Başka bir klasöre (tam yolunu yazarak)'
-    if ($eskiKonum) { Yaz "    [4] Önceki kurulumu güncelle: $eskiKonum" }
-    $secim = Sor 'Seçiminiz' '1'
-    $usb = ($secim -eq '2')
+    Yaz "    [1] Kullanıcı klasörünüze:  $profil\<klasör adı>"
+    Yaz '    [2] Başka bir sürücüye (D:, E: ...) — Windows sürücüsü dolmasın diye önerilir'
+    Yaz '    [3] USB bellek / harici diske (taşınabilir: başka bir Windows bilgisayarda da çalışır)'
+    Yaz '    [4] Tam klasör yolunu yazarak'
+    if ($eskiKonum) { Yaz "    [5] Önceki kurulumu güncelle: $eskiKonum" }
     $hedef = ''
-    $klasorAdi = $VarsayilanKlasorAdi
-
-    if ($secim -eq '4' -and $eskiKonum) {
-        $hedef = $eskiKonum
-    } elseif ($secim -eq '3') {
+    $surucu = $null
+    $onaylandi = $false
+    for ($tur = 1; $tur -le 6 -and -not $onaylandi; $tur++) {
+        $hedef = ''
+        $surucu = $null
+        $usb = $false
+        $secim = Sor 'Seçiminiz' '1'
+        if ($secim -eq '5' -and $eskiKonum) {
+            $hedef = $eskiKonum
+        } elseif ($secim -eq '4') {
+            $hedef = TamYolSor
+        } elseif ($secim -eq '1') {
+            if (-not $profil) { Hata 'Kullanıcı klasörü bulunamadı; [2] ya da [4] ile bir yer seçin.'; continue }
+            $hedef = KonumSor $profil
+        } elseif ($secim -eq '2' -or $secim -eq '3') {
+            $usb = ($secim -eq '3')
+            $surucu = SurucuSec $usb
+            if ($surucu) { $hedef = KonumSor ([string]$surucu.DeviceID + '\') }
+        } else {
+            Hata "Geçersiz seçim: $secim"
+            continue
+        }
+        if (-not $hedef) { Yaz '  Yeniden seçin:' White; continue }
         Yaz ''
-        $gecerli = $false
-        for ($deneme = 1; $deneme -le 5 -and -not $gecerli; $deneme++) {
-            $c = (Sor "Tam klasör yolu (ör. D:\$VarsayilanKlasorAdi)" '').Trim('"').Trim()
-            $h = YolHatasi $c
-            if ($h) { Hata $h } else { $hedef = [IO.Path]::GetFullPath($c); $gecerli = $true }
-        }
-        if (-not $gecerli) { throw 'Geçerli bir klasör yolu girilmedi.' }
-        $klasorAdi = Split-Path -Leaf $hedef
-        if (AsciiDisiVar $hedef) {
-            Uyari 'Bu yolda Türkçe ya da İngilizce dışı karakter var (ç, ğ, ı, İ, ö, ş, ü...). Bazı yapay zekâ motorları böyle yollardaki dosyaları açamayabilir.'
-            if (-not (EvetMi 'Yine de bu yola kurulsun mu?' $true)) { throw 'Kurulum iptal edildi. Yalnızca İngilizce harfler içeren bir yol seçip yeniden deneyin.' }
-        }
-    } elseif (-not $usb) {
-        if ($secim -ne '1') { Uyari "Geçersiz seçim ($secim); önerilen konum kullanılıyor." }
-        if (-not $profil) { throw 'Kullanıcı klasörü bulunamadı; [3] ile bir klasör yolu yazın.' }
-        Yaz ''
-        Yaz "  Kurulum klasörü $profil içinde oluşturulur. Farklı bir ad verebilirsiniz."
-        $klasorAdi = KlasorAdiSor
-        $hedef = Join-Path $profil $klasorAdi
-        if (AsciiDisiVar $hedef) {
-            Yaz ''
-            Uyari "Kurulum yolunda Türkçe ya da İngilizce dışı karakter var: $hedef"
-            Uyari 'Bazı yapay zekâ motorları böyle yollardaki dosyaları açamayabilir.'
-            $altAd = $klasorAdi
-            if (AsciiDisiVar $altAd) { $altAd = $VarsayilanKlasorAdi }
-            $alternatif = Join-Path ($env:SystemDrive.TrimEnd('\') + '\') $altAd
-            if (EvetMi "Bunun yerine $alternatif kullanılsın mı?" $true) { $hedef = $alternatif; $klasorAdi = $altAd }
-        }
-    } else {
-        $sistem = $env:SystemDrive.TrimEnd('\').ToUpper()
-        $suruculer = @()
-        foreach ($d in (Get-CimInstance Win32_LogicalDisk -ErrorAction SilentlyContinue)) {
-            $harf = ([string]$d.DeviceID).ToUpper()
-            if ($harf -eq $sistem) { continue }
-            $tasinabilir = ($d.DriveType -eq 2)
-            if ($d.DriveType -eq 3) {
-                # Harici USB diskler Windows'ta "sabit disk" görünür; veri yolu USB ise listeye al
-                try {
-                    $bolum = Get-Partition -DriveLetter $harf.TrimEnd(':') -ErrorAction Stop
-                    $disk = $bolum | Get-Disk -ErrorAction Stop
-                    if ([string]$disk.BusType -eq 'USB') { $tasinabilir = $true }
-                } catch {}
-            }
-            if ($tasinabilir -and $d.Size) { $suruculer += $d }
-        }
-        if ($suruculer.Count -eq 0) { throw 'Takılı bir USB bellek ya da harici disk bulunamadı. Sürücüyü takıp kurulumu yeniden başlatın.' }
-        Yaz ''
-        Yaz '  Bulunan taşınabilir sürücüler:' White
-        $i = 0
-        $onerilen = '1'
-        foreach ($d in $suruculer) {
-            $i++
-            $etiket = [string]$d.VolumeName
-            if (-not $etiket) { $etiket = '(adsız)' }
-            $not = ''
-            if ($batKlasoru -and $batKlasoru.ToUpper().StartsWith(([string]$d.DeviceID).ToUpper())) { $not = '  <- kurulum dosyası bu sürücüde'; $onerilen = "$i" }
-            Yaz ("    [{0}] {1}  {2,-14} {3,-6}  boş {4} / {5}{6}" -f $i, $d.DeviceID, $etiket, $d.FileSystem, (GBYaz $d.FreeSpace), (GBYaz $d.Size), $not)
-        }
-        $s = Sor 'Hangi sürücü?' $onerilen
-        $n = 0
-        if (-not [int]::TryParse($s, [ref]$n) -or $n -lt 1 -or $n -gt $suruculer.Count) { throw 'Geçersiz seçim.' }
-        $surucu = $suruculer[$n - 1]
-        Yaz ''
-        $klasorAdi = KlasorAdiSor
-        if (AsciiDisiVar $klasorAdi) {
-            Uyari 'Klasör adında Türkçe ya da İngilizce dışı karakter var; bazı yapay zekâ motorları böyle yollardaki dosyaları açamayabilir.'
-            if (-not (EvetMi 'Yine de bu adla devam edilsin mi?' $false)) { throw 'Kurulum iptal edildi. Yalnızca İngilizce harfler içeren bir ad seçip yeniden deneyin.' }
-        }
-        $hedef = Join-Path ($surucu.DeviceID + '\') $klasorAdi
-
-        if ([string]$surucu.FileSystem -eq 'FAT32') {
-            Yaz ''
-            Uyari 'Bu sürücü FAT32 biçimli. FAT32 tek dosyada 4 GB sınırına sahiptir:'
-            Uyari 'Gemma 4 E4B (~5 GB) ve SDXL görsel modelleri (~7 GB) bu sürücüye inemez.'
-            Uyari 'Öneri: sürücüyü exFAT (ya da NTFS) olarak biçimlendirin. DİKKAT: biçimlendirme sürücüdeki her şeyi siler.'
-            if (-not (EvetMi 'Yine de FAT32 sürücüye kurulsun mu? (küçük modellerle çalışır)' $false)) { throw 'Kurulum iptal edildi. Sürücüyü exFAT/NTFS yapıp yeniden deneyin.' }
-        }
-        Bilgi 'USB 3 bellek ya da harici SSD önerilir; yavaş bellekte modellerin açılması uzun sürer.'
+        Bilgi "Kurulum yeri: $hedef"
+        if (EvetMi 'Bu konuma kurulsun mu? (Hayır derseniz yeniden seçersiniz)' $true) { $onaylandi = $true }
+        else { Yaz '  Yeniden seçin:' White }
     }
+    if (-not $onaylandi) { throw 'Kurulum yeri seçilmedi.' }
+    $klasorAdi = Split-Path -Leaf $hedef
 
+    if ($surucu -and [string]$surucu.FileSystem -eq 'FAT32') {
+        Yaz ''
+        Uyari 'Bu sürücü FAT32 biçimli. FAT32 tek dosyada 4 GB sınırına sahiptir:'
+        Uyari 'Gemma 4 E4B (~5 GB) ve SDXL görsel modelleri (~7 GB) bu sürücüye inemez.'
+        Uyari 'Öneri: sürücüyü exFAT (ya da NTFS) olarak biçimlendirin. DİKKAT: biçimlendirme sürücüdeki her şeyi siler.'
+        if (-not (EvetMi 'Yine de FAT32 sürücüye kurulsun mu? (küçük modellerle çalışır)' $false)) { throw 'Kurulum iptal edildi. Sürücüyü exFAT/NTFS yapıp yeniden deneyin.' }
+    }
+    if ($usb) {
+        Bilgi 'USB 3 bellek ya da harici SSD önerilir; yavaş bellekte modellerin açılması uzun sürer.'
+        Bilgi 'Ağ kalkanı Windows Güvenlik Duvarı''na kurulur ve bu bilgisayara ve bu sürücü harfine bağlıdır.'
+        Bilgi 'USB başka bir bilgisayarda ya da başka bir harfle açılırsa, uygulama kalkanı orada yeniden kurmayı önerir (bir kez yönetici izni).'
+    }
     }
 
     # --- 3) Alan ve klasör denetimi ---------------------------------------------
@@ -604,7 +650,7 @@ try {
             $sha = [Security.Cryptography.SHA256]::Create()
             $baytlar = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(([IO.Path]::GetFullPath($hedef).TrimEnd('\')).ToLowerInvariant()))
             $kimlik = (($baytlar | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 8)
-            $kalkanVar = [bool](Get-ScheduledTask -TaskName "YerelAIStudyosu Ag Kalkani $kimlik" -ErrorAction SilentlyContinue)
+            $kalkanVar = (Test-Path -LiteralPath (Join-Path $env:ProgramData "YerelAIStudyosu\kalkan-$kimlik.json")) -or [bool](Get-ScheduledTask -TaskName "YerelAIStudyosu Ag Kalkani $kimlik" -ErrorAction SilentlyContinue)
         } catch {}
         if ($kalkanVar) {
             Tamam 'Ağ kalkanı zaten etkin (yeni motorlar kendiliğinden korunur).'

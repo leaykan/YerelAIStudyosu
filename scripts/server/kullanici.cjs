@@ -116,7 +116,7 @@ module.exports = function kullaniciAltyapisi(ctx) {
   // Kullanıcının açık (eski, şifresiz) dosyalarını şifreler
   function kullaniciVerisiniSifrele(id) {
     const d = kullaniciKlasoru(id);
-    const yollar = [path.join(d, "hafiza.json"), path.join(d, "isinma.json")];
+    const yollar = [path.join(d, "hafiza.json"), path.join(d, "isinma.json"), path.join(d, "sohbet-ayarlari.json")];
     try { for (const f of fs.readdirSync(path.join(d, "sohbetler"))) if (f.endsWith(".json")) yollar.push(path.join(d, "sohbetler", f)); } catch (_) {}
     let n = 0;
     for (const y of yollar) {
@@ -458,6 +458,32 @@ module.exports = function kullaniciAltyapisi(ctx) {
       return true;
     }
 
+    // Sohbet ayarları (sistem mesajı, asistan adı, model ayarları): tarayıcıda değil, bu kurulumda ve kullanıcı başına
+    // (şifreli) tutulur. Böylece aynı tarayıcıdaki başka bir kurulum ya da başka bir kullanıcı birbirinin ayarını görmez.
+    if (url === "/api/kullanici/sohbet-ayarlari") {
+      const k = kurulumVar() ? oturumKullanicisi(req) : null;
+      if (kurulumVar() && !k) { json(res, 401, { ok: false, girisGerekli: true, error: "Giriş yapmanız gerekiyor." }); return true; }
+      const yol = k ? path.join(kullaniciKlasoru(k.id), "sohbet-ayarlari.json") : path.join(KOK, "sohbet-ayarlari.json");
+      if (req.method === "GET") {
+        let ayarlar = null;
+        try { ayarlar = sifreliJsonOku(yol, null); } catch (_) { ayarlar = null; }
+        let kurulumAdi = null;
+        try { const ik = jsonOku(path.join(ROOT, "app", "config", "ilk-kurulum.json"), {}); kurulumAdi = (ik && ik.yapayZeka && ik.yapayZeka.ad) || null; } catch (_) {}
+        json(res, 200, { ok: true, ayarlar: ayarlar && typeof ayarlar === "object" ? ayarlar : null, kurulumAdi });
+        return true;
+      }
+      if (req.method === "POST") {
+        const govde = await readJsonBody(req, res); if (!govde) return true;
+        const a = govde.ayarlar;
+        if (!a || typeof a !== "object" || Array.isArray(a)) { json(res, 400, { ok: false, error: "Ayarlar geçersiz." }); return true; }
+        const metin = JSON.stringify(a);
+        if (metin.length > 64 * 1024) { json(res, 413, { ok: false, error: "Ayarlar çok büyük." }); return true; }
+        try { sifreliJsonYaz(yol, a); } catch (err) { json(res, 500, { ok: false, error: String(err.message || err) }); return true; }
+        json(res, 200, { ok: true });
+        return true;
+      }
+    }
+
     if (url === "/api/kullanici/olustur" && req.method === "POST") {
       const govde = await readJsonBody(req, res); if (!govde) return true;
       const mevcut = oturumKullanicisi(req);
@@ -558,7 +584,7 @@ module.exports = function kullaniciAltyapisi(ctx) {
         const kilit = path.join(d, `kilitli-${new Date().toISOString().replace(/[:.]/g, "-")}`);
         try {
           fs.mkdirSync(kilit, { recursive: true });
-          for (const ad of ["sohbetler", "hafiza.json", "isinma.json"]) { try { fs.renameSync(path.join(d, ad), path.join(kilit, ad)); } catch (_) {} }
+          for (const ad of ["sohbetler", "hafiza.json", "isinma.json", "sohbet-ayarlari.json"]) { try { fs.renameSync(path.join(d, ad), path.join(kilit, ad)); } catch (_) {} }
           fs.writeFileSync(path.join(kilit, "BENIOKU.txt"), "Bu klasördeki sohbetler ve hafıza kullanıcının ESKİ şifresiyle şifrelidir; şifre sıfırlandığı için açılamaz.\n", "utf8");
         } catch (_) {}
         anahtarKapat(x.id);

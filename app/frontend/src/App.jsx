@@ -9,13 +9,14 @@ import SpeechTranscriber from "./components/SpeechTranscriber";
 import TextToSpeech from "./components/TextToSpeech";
 import MuzikStudyosu from "./components/MuzikStudyosu";
 import VideoStudyosu from "./components/VideoStudyosu";
-import IlkKurulumSihirbazi, { onerilenSistemMesaji } from "./components/IlkKurulumSihirbazi";
+import IlkKurulumSihirbazi, { onerilenSistemMesaji, sohbetAyariDuzelt } from "./components/IlkKurulumSihirbazi";
 import GuncellemeBildirimi from "./components/GuncellemeBildirimi";
 import { AgKalkaniUyari, AgKalkaniDurum } from "./components/AgKalkani";
 import { profilOlustur } from "./modelProfilleri";
 import { getModelDetails, cleanupCandidates, formatBytes, getCleanupCandidates, getDiagnostics, getHardwareSpecs, getHealth, getTelemetry, getBackendOptions, getBackendStatus, listGeneratedOutputs, listLlmConversations, saveLlmConversation, deleteLlmConversation, listSpeechTranscriptions, deleteSpeechTranscription, listTtsOutputs, deleteTtsOutput, stopServer } from "./services/api";
 import "./App.css";
 import GirisEkrani from "./components/GirisEkrani";
+import { asistanAdiAyarla } from "./asistanAdi";
 import { kullaniciDurumu, cikisYap } from "./services/kullaniciApi";
 
 function App() {
@@ -181,27 +182,10 @@ function App() {
     backendType: "auto",
   });
 
+  // Sohbet ayarları sunucuda (bu kurulumda, kullanıcı başına) tutulur; açılışta varsayılanlarla başlanır,
+  // giriş yapılınca sunucudan yüklenir. Tarayıcı belleği (localStorage) aynı adresi kullanan başka bir kurulumun
+  // ayarını taşıyabileceği için yalnızca ilk geçişte, kişisel ad içeren metinler temizlenerek kullanılır.
   const [textSettings, setTextSettings] = useState(() => {
-    const saved = localStorage.getItem("textSettings");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        return {
-          ...parsed,
-          enableThinking: parsed.enableThinking === true,
-          maxTokens: !parsed.maxTokens || parsed.maxTokens === 384 ? 1024 : parsed.maxTokens,
-          responseTokenMode: parsed.responseTokenMode || "auto",
-          // Eski varsayılan sistem mesajları (elle değiştirilmemişse) yenisiyle değiştirilir
-          systemPrompt: !parsed.systemPrompt || [
-            "You are a helpful local AI assistant.",
-            "Yardımsever bir yerel yapay zekâ asistanısın. Kullanıcı hangi dilde yazarsa o dilde yanıt ver.",
-            "Senin adın Vega. Bu bilgisayarda çevrimdışı çalışan, yardımsever bir yapay zekâ asistanısın. Kullanıcı hangi dilde yazarsa o dilde yanıt ver.",
-          ].includes(parsed.systemPrompt)
-            ? onerilenSistemMesaji(parsed.assistantName)
-            : parsed.systemPrompt,
-        };
-      } catch (_) {}
-    }
     return {
       contextSize: 0,
       temperature: 0.7,
@@ -232,8 +216,39 @@ function App() {
     };
   });
 
+  useEffect(() => { asistanAdiAyarla(textSettings?.assistantName); }, [textSettings?.assistantName]);
+  const ayarlarYuklendi = useRef(false);
   useEffect(() => {
-    localStorage.setItem("textSettings", JSON.stringify(textSettings));
+    if (!girisDurumu?.girisli || ayarlarYuklendi.current) return undefined;
+    let bitti = false;
+    (async () => {
+      try {
+        const r = await fetch("/api/kullanici/sohbet-ayarlari");
+        const v = await r.json();
+        if (bitti || !v || !v.ok) return;
+        if (v.ayarlar) {
+          setTextSettings((onceki) => sohbetAyariDuzelt({ ...onceki, ...v.ayarlar }));
+        } else {
+          // İlk geçiş: tarayıcıdaki eski ayar (varsa) alınır; asistan adı bu kurulumun sihirbazında verilen addır
+          let eski = null;
+          try { eski = JSON.parse(localStorage.getItem("textSettings") || "null"); } catch (_) { eski = null; }
+          setTextSettings((onceki) => sohbetAyariDuzelt({ ...onceki, ...(eski && typeof eski === "object" ? eski : {}) }, v.kurulumAdi));
+        }
+        ayarlarYuklendi.current = true;
+      } catch (_) {
+        ayarlarYuklendi.current = true;
+      }
+    })();
+    return () => { bitti = true; };
+  }, [girisDurumu?.girisli]);
+
+  // Değişen ayar sunucuya yazılır (kısa gecikmeyle)
+  useEffect(() => {
+    if (!ayarlarYuklendi.current) return undefined;
+    const t = setTimeout(() => {
+      fetch("/api/kullanici/sohbet-ayarlari", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ayarlar: textSettings }) }).catch(() => {});
+    }, 600);
+    return () => clearTimeout(t);
   }, [textSettings]);
 
   const [speechSettings, setSpeechSettings] = useState(() => {

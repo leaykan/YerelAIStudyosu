@@ -10,6 +10,7 @@ import {
   bulutModelSil,
   bulutTest,
 } from "../services/bulutApi";
+// (asistan adı burada genel ifadeyle geçer)
 
 // Bulut modeli ekleme penceresi: sağlayıcı seç -> (gerekirse) API anahtarı gir -> model seç -> ekle.
 // Anahtar yalnızca "Doğrula ve kaydet" anında sunucuya bir kez gider ve hemen bu pencerenin belleğinden silinir.
@@ -19,7 +20,7 @@ const NOT_MADDELERI = [
   "Bağlantı yalnızca sağlayıcının resmî API'si ve sizin kendi API anahtarınızla kurulur; abonelik girişi, çerez ya da tarayıcı oturumu kullanılmaz.",
   "İstekler sağlayıcının fiyatlandırmasına göre ücretlendirilebilir. Kullanım sınırlarını sağlayıcı panelinden takip edin.",
   "Anahtar yalnızca bu bilgisayarda, Windows kullanıcı hesabınıza bağlı şifreleme (DPAPI) ile saklanır; başka bir yere gönderilmez ve arayüzde bir daha gösterilmez.",
-  "Vega kendi kendine bulut modeline geçmez; bulut modelleri listede \"Bulut\" etiketiyle görünür ve yalnızca siz seçtiğinizde kullanılır.",
+  "Asistan kendi kendine bulut modeline geçmez; bulut modelleri listede \"Bulut\" etiketiyle görünür ve yalnızca siz seçtiğinizde kullanılır.",
 ];
 
 const kutuStili = {

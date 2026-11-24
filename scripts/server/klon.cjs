@@ -1092,7 +1092,7 @@ module.exports = function klonAltyapisi(ctx) {
       isitNesli++;
       try { ctx.isciDurdur && ctx.isciDurdur(); } catch (_) {}
       if (hz.ardisikSorun >= 2) {
-        Object.assign(hz, { durum: "hata", hata: "OmniVoice art arda yanıt vermedi; klon ses bu oturumda durduruldu. Vega normal sesle konuşuyor. Ses ayarlarından yeniden deneyebilirsiniz." });
+        Object.assign(hz, { durum: "hata", hata: "OmniVoice art arda yanıt vermedi; klon ses bu oturumda durduruldu; asistan normal sesle konuşuyor. Ses ayarlarından yeniden deneyebilirsiniz." });
       } else {
         Object.assign(hz, { durum: "kapali", not: "OmniVoice takıldı; klon ses yeniden hazırlanıyor." });
         isit({ neden: "takılma sonrası" }).catch(() => {});

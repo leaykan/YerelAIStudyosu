@@ -10,6 +10,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AudioLines, Clapperboard, Download, LoaderCircle, Music, RefreshCw, X } from "lucide-react";
 import { dosyaIndir, studyoIptal, studyoIsDurumu, studyoIsYeniden, studyoKuruluModeller } from "../services/studyoApi";
+import { asistanAdiAl, asistanIn } from "../asistanAdi";
 
 const BITTI = new Set(["tamam", "hata", "iptal", "kayip"]);
 const TUR_BILGI = {
@@ -179,8 +180,8 @@ export default function StudyoSohbetKarti({ is, onGuncelle, onSeslendir }) {
   // Video sürerken sohbet modeli notu (sunucunun bildirdiği duruma göre)
   const videoNotu = tur === "video" && !isBitti
     ? (sohbetModeli?.durum === "bekliyor"
-      ? "Sohbet modeli video için bellekten çıkarıldı; video bitince otomatik geri yüklenecek. Bu sırada Vega yanıt veremez."
-      : "Video başlarken sohbet modeli (Vega'nın yanıtı bittikten sonra) bellekten çıkarılacak ve video bitince otomatik geri yüklenecek.")
+      ? `Sohbet modeli video için bellekten çıkarıldı; video bitince otomatik geri yüklenecek. Bu sırada ${asistanAdiAl()} yanıt veremez.`
+      : `Video başlarken sohbet modeli (${asistanIn()} yanıtı bittikten sonra) bellekten çıkarılacak ve video bitince otomatik geri yüklenecek.`)
     : "";
 
   return (

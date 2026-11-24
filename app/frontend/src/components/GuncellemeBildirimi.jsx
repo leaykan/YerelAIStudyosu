@@ -8,7 +8,7 @@
 // onay penceresiyle (ikinci onay) güncellenir. "Bu sürümü atla" / "Bir daha sorma" app/config/guncelleme.json'a yazılır.
 // Güncelleme bitince window'da "yas-modeller-degisti" olayı yayınlanır (model listeleri yenilensin diye).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BellRing, ShieldAlert, ShieldCheck, ExternalLink, RefreshCw, AlertTriangle } from "lucide-react";
+import { BellRing, ShieldAlert, ShieldCheck, ExternalLink, RefreshCw, AlertTriangle, Clock, Info } from "lucide-react";
 import { guncellemeleriGetir, guncellemeleriUygula, surumuAtla, birDahaSorma, sorulmayanlariSifirla, boyutYaz, tarihYaz, bekle, isBitinceyeKadarIzle } from "../services/guncellemeApi";
 
 const TUR_AD = { text: "Metin", image: "Görsel", speech: "Sesten metne", tts: "Metinden sese", paket: "Model paketi", muzik: "Müzik / efekt", video: "Video", pip: "Python paketi" };
@@ -22,6 +22,9 @@ const st = {
   kod: { fontFamily: "ui-monospace, Consolas, monospace", fontSize: "0.72rem", overflowWrap: "anywhere" },
   elle: { display: "flex", gap: "6px", alignItems: "flex-start", fontSize: "0.78rem", color: "var(--md-sys-color-error)", fontWeight: 600 },
   testsiz: { display: "flex", gap: "6px", alignItems: "flex-start", fontSize: "0.78rem", color: "#b45309", fontWeight: 600 },
+  denendi: { display: "flex", gap: "6px", alignItems: "flex-start", fontSize: "0.78rem", color: "#15803d", fontWeight: 600 },
+  rozet: { display: "inline-block", fontSize: "0.68rem", fontWeight: 700, padding: "1px 7px", borderRadius: 999, border: "1px solid currentColor", marginRight: 6, verticalAlign: "1px" },
+  bilgi: { display: "flex", gap: "6px", alignItems: "flex-start", fontSize: "0.78rem", color: "var(--md-sys-color-on-surface-variant)" },
   bag: { color: "var(--md-sys-color-primary)", fontWeight: 600, fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "3px" },
   satir: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" },
   dugme: { height: "32px", padding: "0 12px", fontSize: "0.8rem" },
@@ -122,11 +125,13 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
   // Python paketi: düğmeye basmak birinci, bu pencere ikinci onaydır
   const pipGuncelle = useCallback(async (g) => {
     const ok = await sor(
-      "Test edilmeden önerilmez",
+      g.denendi ? "Python paketi güncellensin mi?" : "Bu sürüm denenmedi",
       `${g.ad}: ${g.eskiSurum} → ${g.yeniSurum}\nEtkilenen özellikler: ${(g.etkilenen || []).join(", ") || "?"}\n\n`
-      + "Bu sürüm uygulamayla denenmedi; paket tüm Python özellikleri arasında ortaktır. Yalnızca PyPI'nın yayımladığı SHA256 özetine uyan hazır paket (wheel) kurulur, bağımlılıklara dokunulmaz; "
+      + `${g.sorumluluk || "Bu paket üçüncü taraf yazılımdır; güncelleme sorumluluğu size aittir. Güncellemezseniz uygulama mevcut sürümle çalışmaya devam eder."}\n\n`
+      + (g.denendi ? "Bu sürüm geliştirici tarafından denendi. " : "Bu sürüm uygulamayla denenmedi; paket tüm Python özellikleri arasında ortaktır. ")
+      + "Yalnızca PyPI'nın yayımladığı SHA256 özetine uyan hazır paket (wheel) kurulur, bağımlılıklara dokunulmaz; "
       + "modüller ya da bağımlılıklar doğrulanamazsa önceki sürüm geri kurulur. Ayarlar'dan özelliği yeniden kurmak da sabit sürüme döndürür.\n\nYine de güncellensin mi?",
-      "Riski anladım, güncelle", true);
+      "Sorumluluğu kabul ediyorum, güncelle", true);
     if (ok) await uygula({ idler: [g.id], ikinciOnay: true });
   }, [sor, uygula]);
 
@@ -182,6 +187,7 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
               ? "Kurulu modeller ve Python paketleri için yeni sürümler aranıyor. İnternet bağlantısına göre biraz sürebilir."
               : `Kurulu modeller ve Python paketleri için yeni sürüm yok.${veri.sonDenetim ? ` Son denetim: ${new Date(veri.sonDenetim).toLocaleString("tr-TR")}.` : ""}`}
           </p>
+          {veri && !veri.denetleniyor && <BekleyenlerVeBilgiler veri={veri} />}
           {veri && veri.sorulmayan > 0 && (
             <div style={st.kucuk}>
               {veri.sorulmayan} öğe için bildirim kapalı (“Bir daha sorma”).{" "}
@@ -205,12 +211,13 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
     if (!pipler.length) { await uygula({ hepsi: true }); return; }
     const ok = await sor(
       "Python paketleri de güncellensin mi?",
-      `Listede ${pipler.length} Python paketi var; bunlar uygulamayla test edilmeden önerilmez:\n`
-      + pipler.map((g) => `• ${g.ad}: ${g.eskiSurum} → ${g.yeniSurum}`).join("\n")
+      `Listede ${pipler.length} Python paketi var:\n`
+      + pipler.map((g) => `• ${g.ad}: ${g.eskiSurum} → ${g.yeniSurum}${g.denendi ? " (denendi)" : " (denenmedi)"}`).join("\n")
+      + "\n\nBu paketler üçüncü taraf yazılımlardır; güncelleme sorumluluğu size aittir. Güncellemezseniz uygulama mevcut sürümle çalışmaya devam eder."
       + "\n\nYalnızca PyPI'nın yayımladığı SHA256 özetine uyan hazır paketler kurulur; doğrulanamazsa önceki sürüm geri kurulur."
       + (elleler.length ? `\n\nElle inceleme gerektiren ${elleler.length} öğe güncellenmeyecek.` : "")
       + (otomatikler.length ? "\n\nVazgeçerseniz yalnızca doğrulanabilir model güncellemeleri uygulanır." : ""),
-      "Python paketleri dahil güncelle", true);
+      "Sorumluluğu kabul ediyorum, güncelle", true);
     if (ok) await uygula({ idler: guncellenebilir.map((g) => g.id), ikinciOnay: true });
     else if (otomatikler.length) await uygula({ hepsi: true });
   };
@@ -219,10 +226,10 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
     <div className="app-dialog-backdrop" role="presentation">
       <div className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="guncelleme-baslik" style={st.pencere}>
         <h3 id="guncelleme-baslik" className="app-dialog-title" style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
-          <BellRing size={18} /> Şu modellerde güncelleme var
+          <BellRing size={18} /> Güncelleme var
         </h3>
         <p className="app-dialog-message" style={{ margin: 0 }}>
-          Güncelleme, modeli yeni sürüme (commit) yeniden sabitler ve her dosyanın özetini doğrular. Yeni sürüm tamamen inip doğrulanana kadar mevcut sürüm yerinde kalır; bir sorun olursa hiçbir şey değişmez.
+          Güncellemeler yalnızca onayınızla uygulanır. Yeni sürüm inip doğrulanana kadar mevcut sürüm yerinde kalır; doğrulanamazsa önceki sürüm geri kurulur. Güncellemezseniz uygulama mevcut sürümlerle çalışmaya devam eder.
         </p>
 
         <div style={st.liste}>
@@ -266,9 +273,14 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
                 </div>
               )}
               {!g.elleInceleme && g.cesit === "pip" && (
-                <div style={st.testsiz}>
-                  <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>Test edilmeden önerilmez — <span style={{ fontWeight: 400 }}>{g.neden.replace(/^Test edilmeden önerilmez:\s*/, "")}</span></div>
+                <div style={g.denendi ? st.denendi : st.testsiz}>
+                  {g.denendi ? <ShieldCheck size={14} style={{ flexShrink: 0, marginTop: 2 }} /> : <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />}
+                  <div>
+                    <span style={st.rozet}>{g.denendi ? "DENENDİ" : "DENENMEMİŞ"}</span>
+                    <span style={{ fontWeight: 400 }}>{String(g.neden || "").replace(/^Test edilmeden önerilmez:\s*/, "")}</span>
+                    {g.oncekiDeneme && <div style={{ fontWeight: 400 }}>{g.oncekiDeneme}</div>}
+                    <div style={{ fontWeight: 400, color: "var(--md-sys-color-on-surface-variant)", marginTop: 2 }}>{g.sorumluluk || "Bu paket üçüncü taraf yazılımdır; güncelleme sorumluluğu size aittir. Güncellemezseniz uygulama mevcut sürümle çalışmaya devam eder."}</div>
+                  </div>
                 </div>
               )}
               {!g.elleInceleme && !g.otomatik && g.cesit !== "pip" && g.neden && <div style={st.kucuk}>{g.neden}</div>}
@@ -291,6 +303,8 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
           ))}
         </div>
 
+        <BekleyenlerVeBilgiler veri={veri} />
+
         {mesgul && <div style={{ ...st.satir, fontSize: "0.8rem" }}><RefreshCw className="progress-spinner" size={14} /> {mesgul}</div>}
 
         {veri.sorulmayan > 0 && (
@@ -309,5 +323,34 @@ export default function GuncellemeBildirimi({ showAlert, showConfirm }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// Önerilmeyen ama bilinmesi gerekenler: uyumsuz olduğu için bekleyen sürümler ve uygulama içinden kurulamayanlar.
+// Kullanıcıdan iş beklenmez; açılır kapanır küçük bir bölüm olarak gösterilir.
+function BekleyenlerVeBilgiler({ veri }) {
+  const bekleyen = (veri && veri.bekleyenler) || [];
+  const bilgi = (veri && veri.bilgiler) || [];
+  if (!bekleyen.length && !bilgi.length) return null;
+  return (
+    <details style={{ fontSize: "0.78rem" }}>
+      <summary style={{ cursor: "pointer", color: "var(--md-sys-color-on-surface-variant)" }}>
+        Önerilmeyen {bekleyen.length + bilgi.length} güncelleme (bir şey yapmanız gerekmiyor)
+      </summary>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+        {bekleyen.map((g) => (
+          <div key={"b" + g.id} style={st.bilgi}>
+            <Clock size={13} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div><b>{g.ad}</b> {g.eskiSurum} → {g.yeniSurum}: {g.bekleme}</div>
+          </div>
+        ))}
+        {bilgi.map((g) => (
+          <div key={"i" + g.id} style={st.bilgi}>
+            <Info size={13} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div><b>{g.ad}</b> {g.eskiSurum} → {g.yeniSurum}: {g.neden}</div>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
