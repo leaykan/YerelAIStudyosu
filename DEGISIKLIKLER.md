@@ -4,7 +4,7 @@ Bu belge, **Yerel AI Stüdyosu**'nun temel aldığı DD:YZ "Sansürsüz Lokal AI
 neleri değiştirdiğini özetler. Bu çatal leaykan ve Claude (Anthropic) tarafından geliştirildi (Eylül–Kasım 2026); asıl sahip ve ana geliştirici DD:YZ (Tech Jarves)'tir.
 Orijinal geliştirici bu değişiklikleri dilediği gibi kullanabilir.
 
-## 1.0.3 (hazırlanıyor)
+## 1.0.3
 
 - **Kurulum yeri:** Kurulum.bat'ta başka bir sürücüye (D:, E: ...) kurma seçeneği; alt klasör yazılabilir (ör. `Uygulamalar\YerelAIStudyosu`).
   Türkçe karakter uyarısı artık sorunun klasör adında mı yoksa seçilen konumun yolunda mı olduğunu söylüyor; "Hayır" denince yeni ad
