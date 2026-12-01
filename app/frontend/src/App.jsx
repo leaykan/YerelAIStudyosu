@@ -884,7 +884,7 @@ Modeller ve üretilen çıktılar buna dahil değildir.`,
           sagEk={<AgKalkaniDurum onAc={() => setActiveTab("settings")} showConfirm={showConfirm} showAlert={showAlert} />}
         />
         {/* Kırmızı bayrak: internete çıkmaya çalışıp durdurulan motorlar; kalkan kurulu değilse uyarı */}
-        <AgKalkaniUyari showAlert={showAlert} />
+        <AgKalkaniUyari showAlert={showAlert} showConfirm={showConfirm} />
 
         {/* Dynamic Workspace Container */}
         <div style={{ display: activeTab === "generator" ? "flex" : "none", flex: 1, flexDirection: "column", overflow: "hidden" }}>

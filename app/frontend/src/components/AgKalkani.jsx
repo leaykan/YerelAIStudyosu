@@ -57,7 +57,22 @@ async function kalkaniKur(showAlert, setD) {
   }
 }
 
-export function AgKalkaniUyari({ showAlert }) {
+const TUR_ETIKETI = { cikis: "DIŞARI ÇIKIŞ", giris: "DIŞARIDAN GİRİŞ", kapi: "AÇIK KAPI" };
+async function izinVer(u, showConfirm, showAlert, setD) {
+  const ok = await showConfirm?.({
+    title: "Bu programın internete çıkmasına izin verilsin mi?",
+    message: `${u.motor || u.program}${u.model ? ` (model: ${u.model})` : ""}\nProgram: ${u.yol || u.program}\n\n`
+      + "İzin verilirse bu program bundan sonra internete çıkabilir: kalkan kuralı kaldırılır, gözcü onu durdurmaz. "
+      + "İzin bu programı kullanan TÜM motorları kapsar (ör. python.exe için bütün Python motorları). Program dosyası değişirse (güncelleme) izin kendiliğinden geçersiz olur. "
+      + "İzni Ayarlar > Ağ kalkanı bölümünden geri alabilirsiniz.\n\nBu kararın sorumluluğu size aittir. Windows yönetici izni istenecek.",
+    confirmLabel: "Sorumluluğu kabul ediyorum, izin ver", cancelLabel: "Vazgeç", danger: true,
+  });
+  if (!ok) return;
+  try { setD(await istek("/api/ag-kalkani/izin-ver", { id: u.id })); showAlert?.({ title: "İzin verildi", message: `${u.program} artık internete çıkabilir.` }); }
+  catch (err) { showAlert?.({ title: "İzin verilemedi", message: err.message || String(err), danger: true }); }
+}
+
+export function AgKalkaniUyari({ showAlert, showConfirm }) {
   const [d, setD] = useAgKalkani();
   const [kuruluyor, setKuruluyor] = useState(false);
   if (!d || !d.windows) return null;
@@ -74,10 +89,21 @@ export function AgKalkaniUyari({ showAlert }) {
           background: "color-mix(in srgb, var(--md-sys-color-error) 16%, transparent)", border: "1px solid var(--md-sys-color-error)", fontSize: "0.84rem" }}>
           <Flag size={18} style={{ color: "var(--md-sys-color-error)", flexShrink: 0, marginTop: 1 }} />
           <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-            <b>Güvenlik uyarısı:</b> <b>{u.program}</b> internete bağlanmaya çalıştı ({u.adres}{u.port ? `:${u.port}` : ""}) ve durduruldu.
+            <span style={{ display: "inline-block", fontSize: "0.68rem", fontWeight: 800, padding: "1px 7px", borderRadius: 999, border: "1px solid currentColor", marginRight: 6, color: "var(--md-sys-color-error)" }}>{TUR_ETIKETI[u.tur] || "UYARI"}</span>
+            <b>{u.baslik || `${u.program} internete bağlanmaya çalıştı (${u.adres}${u.port ? `:${u.port}` : ""})`}</b>{u.durduruldu ? " — süreç durduruldu." : ""}
+            {Array.isArray(u.ayrinti) && u.ayrinti.length > 0 && (
+              <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: "0.76rem", opacity: 0.9 }}>{u.ayrinti.map((a, i) => <li key={i}>{a}</li>)}</ul>
+            )}
             <div style={{ fontSize: "0.76rem", opacity: 0.85, marginTop: 2 }}>
-              {new Date(u.zaman).toLocaleString("tr-TR")} · {u.yol}. Modeller ve motorlar internete çıkmamalıdır; bu motoru ya da en son kurduğunuz modeli/paketi kaldırmayı düşünün.
+              {new Date(u.zaman).toLocaleString("tr-TR")} · {u.tur === "cikis"
+                ? "Modeller ve motorlar internete çıkmamalıdır. Bu programa güvenmiyorsanız bu motoru ya da en son kurduğunuz modeli/paketi kaldırmayı düşünün."
+                : "Dışarıdan erişim, bilgisayarınızda farkında olmadığınız bir kapı açıldığını gösterebilir (bir model, paket ya da güvendiğiniz bir uygulama eklemiş olabilir). Bu tür bağlantılara izin verilmez."}
             </div>
+            {u.izinVerilebilir && yonetici && (
+              <button type="button" className="m3-btn m3-btn-outlined" style={{ height: 28, padding: "0 10px", fontSize: "0.76rem", marginTop: 6 }} onClick={() => izinVer(u, showConfirm, showAlert, setD)}>
+                Bu programa izin ver…
+              </button>
+            )}
           </div>
           <button type="button" title="Uyarıyı kapat" onClick={() => kapat(u.id)} style={{ background: "none", border: 0, cursor: "pointer", color: "inherit", padding: 2 }}><X size={15} /></button>
         </div>
@@ -136,7 +162,9 @@ export function AgKalkaniDurum({ onAc, showConfirm, showAlert }) {
     <>
       {uyariSayisi > 0 && (
         <span role="alert" style={{ color: "var(--md-sys-color-error)", fontWeight: 800, fontSize: "0.74rem", letterSpacing: "0.04em", whiteSpace: "nowrap", alignSelf: "center" }}>
-          {uyariSayisi === 1 ? "İNTERNET DENEMESİ ENGELLENDİ" : `${uyariSayisi} İNTERNET DENEMESİ ENGELLENDİ`}
+          {(d.uyarilar || []).every((u) => !u.tur || u.tur === "cikis")
+            ? (uyariSayisi === 1 ? "İNTERNET DENEMESİ ENGELLENDİ" : `${uyariSayisi} İNTERNET DENEMESİ ENGELLENDİ`)
+            : (uyariSayisi === 1 ? "GÜVENLİK UYARISI" : `${uyariSayisi} GÜVENLİK UYARISI`)}
         </span>
       )}
       <button type="button" onClick={tikla} disabled={mesgul} title={baslik}
@@ -158,7 +186,8 @@ export function AgKalkaniKarti({ showAlert }) {
       <div className="m3-card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}><ShieldCheck size={18} /> Ağ kalkanı ve ağ gözcüsü</div>
       <p style={{ margin: 0, fontSize: "0.84rem" }}>
         Modelleri çalıştıran motorlar (Python, metin, görsel, ses motorları) internete çıkamaz: kalkan Windows Güvenlik Duvarı ile engeller,
-        gözcü internete bağlanmaya çalışan motoru durdurup sizi uyarır. Sohbetin web araması ve model indirme uygulamanın kendi sunucusundan,
+        gözcü internete bağlanmaya çalışan motoru durdurup sizi uyarır; uygulamaya ait bir sürecin ağa kapı açması ya da dışarıdan
+        bağlantı kabul etmesi de engellenir. Yönetici, dışarı çıkış uyarısındaki programa sorumluluğu kendisinde olmak üzere izin verebilir. Sohbetin web araması ve model indirme uygulamanın kendi sunucusundan,
         kontrollü olarak yapılır. Kalkanı yalnızca yönetici, üst çubuktaki KALKAN göstergesinden ve Windows yönetici izniyle kapatıp açabilir;
         gözcü her zaman çalışır.
       </p>
@@ -172,6 +201,22 @@ export function AgKalkaniKarti({ showAlert }) {
             <li>Gözcü: <b>{d.gozcu && d.gozcu.calisiyor ? "çalışıyor (20 saniyede bir)" : "kapalı"}</b>{(d.uyarilar || []).length ? ` · ${(d.uyarilar || []).length} uyarı` : " · uyarı yok"}</li>
           </ul>
           {k.hata && <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--md-sys-color-error)" }}>{k.hata}</p>}
+          {(d.izinler || []).length > 0 && (
+            <div style={{ fontSize: "0.82rem" }}>
+              <b>İnternete çıkmasına izin verilen programlar</b> (yönetici kararı; sorumluluk kullanıcıda):
+              <ul style={{ margin: "4px 0 0", paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
+                {d.izinler.map((i) => (
+                  <li key={i.program} style={{ overflowWrap: "anywhere" }}>
+                    {i.goreli}{i.aciklama ? ` — ${i.aciklama}` : ""}{i.tarih ? ` · ${new Date(i.tarih).toLocaleDateString("tr-TR")}` : ""}
+                    {yonetici && <button type="button" className="m3-btn m3-btn-outlined" style={{ height: 26, padding: "0 8px", fontSize: "0.74rem", marginLeft: 8 }} disabled={kuruluyor}
+                      onClick={async () => { setKuruluyor(true); try { setD(await istek("/api/ag-kalkani/izin-kaldir", { program: i.program })); } catch (err) { showAlert?.({ title: "İzin kaldırılamadı", message: err.message || String(err), danger: true }); } setKuruluyor(false); }}>
+                      İzni kaldır
+                    </button>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="m3-btn m3-btn-outlined" disabled={kuruluyor} onClick={() => yenile(true)}>Yeniden denetle</button>
             {yonetici ? (

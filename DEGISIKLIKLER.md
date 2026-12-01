@@ -19,6 +19,18 @@ Orijinal geliştirici bu değişiklikleri dilediği gibi kullanabilir.
   gösteriliyor. Kurulu paketlerle uyumsuz sürümler arka planda denetleniyor; uyumlu hale gelince öneriliyor. Doğrulamayı
   geçemeyen sürüm, kurulu paketler değişene kadar yeniden önerilmiyor.
 
+- **Ağ gözcüsü yanlış alarmı:** Windows süreç numaralarını yeniden kullandığı için kullanıcının tarayıcısı uygulamanın alt
+  süreci sanılıp durdurulabiliyordu. Artık süreçlerin başlama sırası denetleniyor; yalnızca uygulamanın gerçekten başlattığı süreçler izleniyor (tanıdık bir programın adını taşısa da).
+
+- **Ağ gözcüsü, ayrıntılı uyarı ve izin:** uyarı artık hangi motorun (ör. Müzik motoru), hangi betiğin ve modelin, hangi
+  başlatma zinciriyle (uygulama → python.exe → chrome.exe) nereye (internet / yerel ağ) bağlanmaya çalıştığını gösteriyor.
+  "Önce durdur, sonra sor": bağlantı hemen kesiliyor; yönetici isterse "Bu programa izin ver" ile (sorumluluk kendisinde,
+  Windows yönetici izniyle) programa izin veriyor. İzin listesi korumalı klasörde tutuluyor, program dosyası değişirse izin
+  geçersiz oluyor; Ayarlar'dan geri alınabiliyor.
+- **Açık kapı ve dışarıdan giriş:** uygulamaya ait bir süreç ağa açık bir port dinlemeye başlarsa ya da dışarıdan bağlantı
+  kabul ederse süreç durduruluyor ve uyarı veriliyor (bunlara izin verilemez). Görsel motorunun deneme çalıştırması da artık
+  yalnızca bu bilgisayarı dinliyor.
+
 ## 1.0.2
 
 - **Ağ kalkanı ve ağ gözcüsü (Windows):** modelleri çalıştıran motorlar internete çıkamaz (Windows Güvenlik Duvarı; kurulumda bir

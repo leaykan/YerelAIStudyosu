@@ -386,6 +386,8 @@ const MODEL_GUNCELLEME = require("./guncelleme.cjs")({ arama: MODEL_ARAMA.ortak,
 // Ağ kalkanı (Windows Güvenlik Duvarı kuralları) ve ağ gözcüsü: motorlar internete çıkamaz; deneyen durdurulur ve bildirilir
 const AG_KALKANI = require("./ag-kalkani.cjs")({
   ROOT, json, readJsonBody, motorGunlugu: (s) => motorGunlugu(s),
+  // Ağdan erişim (ALLOW_REMOTE, telefon bağlantısı) açıksa yerel ağdan sunucuya gelen bağlantı beklenir
+  uzakErisim: ALLOW_REMOTE,
   // Kurulum/indirme sürerken kurulum araçlarının (python-kurulum.exe, powershell) internete çıkmasına izin verilir
   kurulumSuruyor: () => Boolean(downloadState.active || defaultModelsQueue || OZ.kurulumDurumu().aktif || OZ.paketDurumu().aktif
     || (typeof ILK_KURULUM.kuyrukAktif === "function" && ILK_KURULUM.kuyrukAktif())
@@ -4008,11 +4010,13 @@ function backendAccepts(binaryPath, backendName) {
       "--backend", cliBackendName,
       "--params-backend", cliBackendName,
       "--model", path.join(MODELS, "__backend_probe_missing__.safetensors"),
+      "--listen-ip", "127.0.0.1",
       "--listen-port", "18082",
     ];
     if (cliBackendName === "metal") {
       probeArgs = [
         "--model", path.join(MODELS, "__backend_probe_missing__.safetensors"),
+        "--listen-ip", "127.0.0.1",
         "--listen-port", "18082",
       ];
     }
@@ -4036,6 +4040,7 @@ function backendAccepts(binaryPath, backendName) {
       supportsFlags = false;
       const fallbackArgs = [
         "--model", path.join(MODELS, "__backend_probe_missing__.safetensors"),
+        "--listen-ip", "127.0.0.1",
         "--listen-port", "18082",
       ];
       result = spawnSync(binaryPath, fallbackArgs, { env: spawnEnv, encoding: "utf8", timeout: 5000 });
@@ -8726,7 +8731,7 @@ const YONETICI_ISLEMLERI = [
   /^\/api\/studyo\/(kur|sil|klasor-ac)$/,
   /^\/api\/guncelleme\//,
   /^\/api\/uygulama\/guncelle$/,
-  /^\/api\/ag-kalkani\/(kur|kapat|ac)$/,
+  /^\/api\/ag-kalkani\/(kur|kapat|ac|izin-ver|izin-kaldir)$/,
   /^\/api\/ana-direktifler(\/sifirla)?$/,
   /^\/api\/ilk-kurulum\/(indir|iptal|tamam)$/,
 ];
