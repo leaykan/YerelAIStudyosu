@@ -2,7 +2,9 @@
 //
 // Ayarlar > "Uygulama güncellemesi": GitHub'daki son sürümü (Kurulum.bat'taki $Repo deposu) kurulu sürümle
 // (kökteki VERSION) karşılaştırır. Güncelleme yalnızca yönetici tarafından başlatılır (serve.cjs giriş kapısı):
-//   1. Sürümdeki Kurulum.bat ve SHA256SUMS.txt indirilir; Kurulum.bat'ın özeti SHA256SUMS ile doğrulanır.
+//   1. Sürümdeki Kurulum.bat, SHA256SUMS.txt ve imzası (SHA256SUMS.txt.sig) indirilir. İmza, uygulamaya gömülü açık
+//      anahtarla (surum-imza-acik-anahtari.txt) doğrulanır; imzasız ya da geçersiz imzalı sürüm kurulmaz. Sonra Kurulum.bat'ın
+//      özeti SHA256SUMS ile doğrulanır.
 //   2. Uygulama kapanır; Kurulum.bat soru sormayan güncelleme kipinde (YAS_GUNCELLE_HEDEF) bu klasörün üzerine çalışır.
 //      Sürüm zip'i Kurulum.bat tarafından SHA256 ile doğrulanır. Modeller, sohbetler, kullanıcılar ve ayarlar korunur.
 //   3. Güncelleme bitince uygulama kendiliğinden yeniden açılır.
@@ -57,6 +59,7 @@ module.exports = function uygulamaGuncelleme(ctx) {
       sayfa: /^https:\/\/github\.com\//.test(String(s.html_url || "")) ? s.html_url : `https://github.com/${d}/releases`,
       kurulum: varlik("Kurulum.bat") ? varlik("Kurulum.bat").browser_download_url : "",
       ozetler: varlik("SHA256SUMS.txt") ? varlik("SHA256SUMS.txt").browser_download_url : "",
+      imza: varlik("SHA256SUMS.txt.sig") ? varlik("SHA256SUMS.txt.sig").browser_download_url : "",
     };
     onbellek = { zaman: Date.now(), veri };
     return veri;
@@ -82,9 +85,18 @@ module.exports = function uygulamaGuncelleme(ctx) {
     const s = await sonSurum(true);
     if (surumKarsilastir(s.surum, kurulu) <= 0) throw Object.assign(new Error("Uygulama zaten güncel."), { status: 400 });
     if (!s.kurulum || !s.ozetler) throw Object.assign(new Error("Sürümde Kurulum.bat ya da SHA256SUMS.txt yok; güncelleme yapılamaz."), { status: 400 });
+    const anahtarYolu = path.join(__dirname, "surum-imza-acik-anahtari.txt");
+    const acikAnahtar = fs.existsSync(anahtarYolu) ? fs.readFileSync(anahtarYolu, "utf8") : "";
+    if (acikAnahtar && !s.imza) throw Object.assign(new Error("Bu sürüm imzalı değil (SHA256SUMS.txt.sig yok); güvenlik nedeniyle uygulama içinden kurulmaz. Gerekirse Kurulum.bat ile elle kurun."), { status: 400 });
     suruyor = true;
     try {
-      const ozetler = (await indir(s.ozetler, 64 * 1024)).toString("utf8");
+      const ozetHam = await indir(s.ozetler, 64 * 1024);
+      if (acikAnahtar) {
+        const imza = Buffer.from((await indir(s.imza, 8 * 1024)).toString("utf8").trim(), "base64");
+        const gecerli = crypto.verify("sha256", ozetHam, { key: acikAnahtar, padding: crypto.constants.RSA_PKCS1_PADDING }, imza);
+        if (!gecerli) throw new Error("Sürüm imzası GEÇERSİZ; güncelleme durduruldu. Bu sürüm geliştiricinin anahtarıyla imzalanmamış olabilir.");
+      }
+      const ozetler = ozetHam.toString("utf8");
       const bat = await indir(s.kurulum, 2 * 1024 * 1024);
       const m = ozetler.match(/^([a-f0-9]{64})\s+\*?Kurulum\.bat\s*$/im);
       if (!m) throw new Error("SHA256SUMS.txt içinde Kurulum.bat özeti yok.");
@@ -102,7 +114,7 @@ module.exports = function uygulamaGuncelleme(ctx) {
         `call "${batYolu}"`,
         "",
       ].join("\r\n"), "utf8");
-      motorGunlugu(`[uygulama] ${kurulu} → ${s.surum} güncellemesi başlatıldı (Kurulum.bat özeti doğrulandı)`);
+      motorGunlugu(`[uygulama] ${kurulu} → ${s.surum} güncellemesi başlatıldı (${acikAnahtar ? "sürüm imzası ve " : ""}Kurulum.bat özeti doğrulandı)`);
       return { kurulu, yeni: s.surum, calistir: () => {
         spawn("cmd.exe", ["/d", "/s", "/c", `start "Yerel AI Studyosu - Guncelleme" cmd /c "${baslatici}"`], {
           detached: true, stdio: "ignore", cwd: klasor, windowsVerbatimArguments: true,
@@ -138,5 +150,5 @@ module.exports = function uygulamaGuncelleme(ctx) {
     }
   }
 
-  return { handle, kuruluSurum, surumKarsilastir };
+  return { handle, kuruluSurum, surumKarsilastir, _ic: { guncelle } };
 };

@@ -47,6 +47,12 @@ $RepoYerTutucu = ($Repo -like 'HESAP/*')
 $RepoDegisti = $false
 if ($env:YAS_REPO -and $env:YAS_REPO -ne $Repo) { $Repo = $env:YAS_REPO; $RepoDegisti = $true }
 $PaketOneki = 'YerelAIStudyosu'          # sürüm paketlerinin adı: YerelAIStudyosu-<sürüm>.zip
+# Sürüm imzası: SHA256SUMS.txt, geliştiricinin özel anahtarıyla imzalanır (SHA256SUMS.txt.sig). Aşağıdaki AÇIK anahtar
+# imzayı doğrular; GitHub hesabı ele geçirilse bile imzasız ya da sahte imzalı paket sorulmadan kurulmaz.
+# Değerleri "node scripts/yayin/imza.cjs gom <açık anahtar>" yazar; boşsa imza denetimi yapılmaz.
+$ImzaModulus = 'tSoNz4dC1zHbmvRNab+yJ2mefwOk5vPc9eqLh3k7YZT1nyoyrAzrrkhl3QYnRP4OyB9lWfk72YpSY+SBJLHp2bnppSGB42uFIY6JqvNbrzhBl3TfQ7nrD7iNR/cYj/MN8zUqzMo0RRg2FEzt6qaLcGmdJsnJusRoXkItS/9XMCI7dU81QboSLEFrFUozNI21VU3ESCJ9D0J3k3QNJ4UDJ15zTZu7gQoLhLQIoVkzRukgD233cojXFYIewzSuzZBFdimBZrYj4RLKbxVq/CdGjXlGJnGKzxiUefkqVl5BU/HLXeySw1Dj0joNLD4wrJpYdwEsUvuEQCJQLhcsC+EBxx9FOUMLHn35UsUu/Mgsc2TYdHoOfWA6QbyhFORW4N2HJWWd5c32Lz8kL0y2widnNigIODrunvNAteQoJOe6cUaPDFk5fn4dwrfXM0jdjdUPAEVudLWQ6J/sj+nqN+d2Oa8Mah9wLM/nqE7i0mMXH6YOv9FueaTNXuFJnoDOd05l'
+$ImzaUs = 'AQAB'
+$ImzaParmakIzi = 'E6FE F1B0 583F 00E8 588D D422 6E02 2FDA'
 $VarsayilanKlasorAdi = 'YerelAIStudyosu' # kurulum klasörünün önerilen adı (kullanıcı değiştirebilir)
 $EnAzBosGB = 3        # uygulama + motorlar (modeller hariç)
 $OnerilenBosGB = 25   # başlangıç modelleriyle birlikte rahat kullanım
@@ -299,6 +305,36 @@ function PaketAra {
     return $zipler[0]
 }
 
+# SHA256SUMS.txt imzası gömülü açık anahtarla geçerli mi?
+function ImzaGecerliMi {
+    param([string]$OzetDosyasi, [string]$ImzaDosyasi)
+    $p = New-Object System.Security.Cryptography.RSAParameters
+    $p.Modulus = [Convert]::FromBase64String($ImzaModulus)
+    $p.Exponent = [Convert]::FromBase64String($ImzaUs)
+    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+    try {
+        $rsa.ImportParameters($p)
+        $veri = [IO.File]::ReadAllBytes($OzetDosyasi)
+        $imza = [Convert]::FromBase64String(([IO.File]::ReadAllText($ImzaDosyasi)).Trim())
+        return $rsa.VerifyData($veri, 'SHA256', $imza)
+    } catch { return $false } finally { $rsa.Dispose() }
+}
+# İmzayı denetler: geçersizse kurulum durur; imza yoksa kullanıcıya sorulur (varsayılan: Hayır)
+function ImzaDenetle {
+    param([string]$OzetDosyasi, [string]$ImzaDosyasi)
+    if (-not $ImzaModulus) { return }
+    if (-not $ImzaDosyasi -or -not (Test-Path -LiteralPath $ImzaDosyasi -PathType Leaf)) {
+        Uyari 'Bu sürüm İMZALI DEĞİL (SHA256SUMS.txt.sig yok). İmza, paketin gerçekten geliştiriciden geldiğini kanıtlar.'
+        Uyari 'İmzasız bir paket, GitHub hesabı ele geçirilmiş birinin yüklediği sahte bir sürüm olabilir.'
+        if (-not (EvetMi 'İmzasız paketle devam edilsin mi?' $false)) { throw 'Kurulum iptal edildi.' }
+        return
+    }
+    if (-not (ImzaGecerliMi $OzetDosyasi $ImzaDosyasi)) {
+        throw "Sürüm imzası GEÇERSİZ! Paket geliştiricinin anahtarıyla imzalanmamış ya da özet dosyası değiştirilmiş. Kurulum durduruldu; bu paketi kullanmayın."
+    }
+    Tamam "Sürüm imzası doğrulandı (anahtar parmak izi: $ImzaParmakIzi)."
+}
+
 # Paketin SHA256 özetini doğrular. Özet yoksa kullanıcıya sorar (varsayılan: Hayır).
 function PaketDogrula {
     param([string]$ZipYolu, [string]$Beklenen, [string]$Kaynak)
@@ -435,11 +471,13 @@ try {
         $sums = Join-Path $yerelPaket.DirectoryName 'SHA256SUMS.txt'
         $tekOzet = "$($yerelPaket.FullName).sha256"
         if (Test-Path -LiteralPath $sums -PathType Leaf) {
+            ImzaDenetle $sums "$sums.sig"
             $beklenenOzet = OzetBul ([IO.File]::ReadAllText($sums)) $zipAdi
             $ozetKaynagi = 'yanındaki SHA256SUMS.txt'
             if (-not $beklenenOzet) { Uyari "SHA256SUMS.txt dosyasında $zipAdi için satır yok." }
         }
         if (-not $beklenenOzet -and (Test-Path -LiteralPath $tekOzet -PathType Leaf)) {
+            ImzaDenetle $tekOzet ''
             $beklenenOzet = OzetBul ([IO.File]::ReadAllText($tekOzet)) $zipAdi
             $ozetKaynagi = "yanındaki $zipAdi.sha256"
         }
@@ -470,6 +508,11 @@ try {
             if ($ozetVarligi) {
                 $ozetDosyasi = Join-Path $tmpKok 'ozet.txt'
                 Indir $ozetVarligi.browser_download_url $ozetDosyasi $ozetVarligi.name
+                $imzaVarligi = $null
+                if ($ozetVarligi.name -eq 'SHA256SUMS.txt') { $imzaVarligi = $surum.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt.sig' } | Select-Object -First 1 }
+                $imzaDosyasi = ''
+                if ($imzaVarligi) { $imzaDosyasi = Join-Path $tmpKok 'ozet.txt.sig'; Indir $imzaVarligi.browser_download_url $imzaDosyasi $imzaVarligi.name }
+                ImzaDenetle $ozetDosyasi $imzaDosyasi
                 $beklenenOzet = OzetBul ([IO.File]::ReadAllText($ozetDosyasi)) $zipAdi
                 $ozetKaynagi = $ozetVarligi.name
             }

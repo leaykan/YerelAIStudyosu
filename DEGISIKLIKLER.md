@@ -4,6 +4,13 @@ Bu belge, **Yerel AI Stüdyosu**'nun temel aldığı DD:YZ "Sansürsüz Lokal AI
 neleri değiştirdiğini özetler. Bu çatal leaykan ve Claude (Anthropic) tarafından geliştirildi (Eylül–Kasım 2026); asıl sahip ve ana geliştirici DD:YZ (Tech Jarves)'tir.
 Orijinal geliştirici bu değişiklikleri dilediği gibi kullanabilir.
 
+## 1.0.4
+
+- **Sürüm imzası:** sürümdeki SHA256SUMS.txt geliştiricinin özel anahtarıyla imzalanıyor (SHA256SUMS.txt.sig, RSA-3072).
+  Kurulum.bat ve uygulama içi güncelleme imzayı gömülü açık anahtarla doğruluyor: imza geçersizse kurulum duruyor, imza
+  yoksa Kurulum.bat uyarıp soruyor (varsayılan: hayır), uygulama içi güncelleme hiç başlamıyor. GitHub hesabı ele geçirilse
+  bile sahte bir sürüm sorulmadan kurulamaz. Anahtar parmak izi README'de yayımlanır.
+
 ## 1.0.3
 
 - **Kurulum yeri:** Kurulum.bat'ta başka bir sürücüye (D:, E: ...) kurma seçeneği; alt klasör yazılabilir (ör. `Uygulamalar\YerelAIStudyosu`).

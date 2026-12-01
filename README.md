@@ -121,15 +121,20 @@ böyle bilgisayarları "işlemci ile çalışma" sınıfında değerlendirir. Ay
      İsterseniz önce dosyayı Not Defteri'yle açıp okuyabilirsiniz; tek bir metin dosyasıdır.
 2. Kurulum son sürümü GitHub'dan indirir ve **SHA256 özetini** sürümdeki `SHA256SUMS.txt` ile doğrular. Özet bulunamazsa ya da uyuşmazsa
    kurulum durur (doğrulanmamış paketle devam etmek için açıkça "E" demeniz gerekir; varsayılan "Hayır"dır).
+   1.0.4'ten itibaren `SHA256SUMS.txt` geliştiricinin anahtarıyla **imzalıdır** (`SHA256SUMS.txt.sig`); imza geçersizse kurulum durur.
+   Kurulum ekranda anahtarın parmak izini gösterir; şununla aynı olmalıdır: **`E6FE F1B0 583F 00E8 588D D422 6E02 2FDA`**
 3. Nereye kurulacağını seçin:
-   - **[1] Bu bilgisayara (önerilen)** — kendi kullanıcı klasörünüze: `%USERPROFILE%\YerelAIStudyosu` (ör. `C:\Users\<kullanıcı adı>\YerelAIStudyosu`).
+   - **[1] Kullanıcı klasörünüze** — `%USERPROFILE%\YerelAIStudyosu` (ör. `C:\Users\<kullanıcı adı>\YerelAIStudyosu`).
      Klasör adını değiştirebilirsiniz; klasör yoksa oluşturulur. Windows'ta geçersiz adlar (`CON`, `NUL`, `\ / : * ? " < > |` içeren adlar vb.) kabul edilmez.
      Kullanıcı adınızda Türkçe harf varsa (ör. `ö`, `ş`) bazı motorlar bu yolda sorun çıkarabileceği için `C:\YerelAIStudyosu` önerilir.
      Masaüstüne kısayol eklenir.
-   - **[2] USB / taşınabilir sürücüye** — takılı USB bellek ve harici diskler boş alanlarıyla listelenir; klasör adını yine siz verirsiniz.
+   - **[2] Başka bir sürücüye** (D:, E: …) — Windows sürücüsü dolmasın diye önerilir; alt klasör de yazılabilir (ör. `Uygulamalar\YerelAIStudyosu`).
+     Türkçe harfli adlarda (Türkçe klavyede Shift+i büyük "İ" yazar) İngilizce karşılık önerilir. Kurulumdan önce seçilen yer gösterilip onay alınır.
+   - **[3] USB / taşınabilir sürücüye** — takılı USB bellek ve harici diskler boş alanlarıyla listelenir; klasör adını yine siz verirsiniz.
      FAT32 biçimli sürücülerde tek dosya 4 GB'ı geçemez (Gemma 4 E4B ~5 GB, SDXL modelleri ~7 GB); sürücüyü **exFAT** ya da **NTFS** yapmanız önerilir.
-     USB 3 bellek ya da harici SSD kullanın.
-   - **[3] Başka bir klasöre** — tam yolunu yazarsınız (ör. `D:\YerelAIStudyosu`). Yönetici izni isteyen yerler (ör. Program Files) kullanılamaz.
+     USB 3 bellek ya da harici SSD kullanın. Ağ kalkanı her bilgisayarın kendi güvenlik duvarına kurulur: USB başka bir bilgisayarda
+     ya da başka bir sürücü harfiyle açılırsa uygulama kalkanı orada yeniden kurmayı önerir (bir kez yönetici izni).
+   - **[4] Başka bir klasöre** — tam yolunu yazarsınız (ör. `D:\YerelAIStudyosu`). Yönetici izni isteyen yerler (ör. Program Files) kullanılamaz.
 4. Paket seçilen klasöre açılır ve `windows.bat` başlatılır. İlk açılışta `windows.bat` taşınabilir Node.js'i ve yapay zekâ motorlarını
    (llama.cpp, stable-diffusion.cpp, whisper.cpp, Kokoro) indirir (~1–1,5 GB, bir kerelik). Ardından tarayıcıda uygulama ve **ilk kurulum sihirbazı** açılır;
    sihirbazda “İleri” diyerek denenmiş model setini kurabilirsiniz. Kurulum için hiçbir ek program, hesap ya da yapay zekâ asistanı gerekmez.
@@ -250,12 +255,19 @@ Sihirbaz atlanabilir; her şey sonradan Model Yöneticisi'nden indirilebilir.
 - **Ağ kalkanı (Windows):** modelleri çalıştıran bütün motorların (Python, llama.cpp, stable-diffusion.cpp, whisper.cpp, Piper…)
   internete çıkışı Windows Güvenlik Duvarı kurallarıyla kapatılır. Kurulumda bir kez yönetici izni istenir; ardından bir sistem
   görevi 10 dakikada bir ve her açılışta yeni inen motorları da kendiliğinden korur (kimsenin bir şey yapması gerekmez). Görevin
-  çalıştırdığı betik yalnızca yöneticilerin değiştirebildiği `%ProgramData%\YerelAIStudyosu` klasöründedir. Kalkan arayüzden
-  kapatılamaz. İnternete yalnızca uygulamanın sunucusu (web araması — sohbetteki "Web" düğmesiyle —, model indirme, güncelleme)
+  çalıştırdığı betik yalnızca yöneticilerin değiştirebildiği `%ProgramData%\YerelAIStudyosu` klasöründedir. Kalkanı yalnızca
+  yönetici, üst çubuktaki KALKAN göstergesinden ve her seferinde Windows yönetici izniyle kapatıp açabilir. İnternete yalnızca uygulamanın sunucusu (web araması — sohbetteki "Web" düğmesiyle —, model indirme, güncelleme)
   ve yalnızca paket kurulumunda kullanılan ayrı Python kopyası çıkar.
-- **Ağ gözcüsü:** 20 saniyede bir, uygulamanın başlattığı bütün süreçlerin ve alt süreçlerinin bağlantılarına bakar. Sunucu
-  dışında internete bağlanan süreci (kalkanı başka bir programla aşma denemesi dahil) durdurur, günlüğe yazar ve arayüzde kırmızı
-  uyarı gösterir. Kurulum/indirme sürerken yalnızca kurulum araçlarına izin verir.
+- **Ağ gözcüsü:** 20 saniyede bir, uygulamanın gerçekten başlattığı bütün süreçlerin ve alt süreçlerinin bağlantılarına bakar
+  (tanıdık bir programın adını taşısa da; kullanıcının kendi açtığı tarayıcı ve eklentileri kapsam dışıdır). Sunucu dışında
+  internete bağlanan süreci "önce durdur, sonra sor" ilkesiyle hemen durdurur ve ayrıntılı uyarı gösterir: hangi motor, model,
+  başlatma zinciri ve hedef. Yönetici isterse, sorumluluğu kendisinde olmak üzere ve Windows yönetici izniyle o programa izin
+  verebilir (izin listesi korumalı klasörde; program dosyası değişirse izin geçersiz olur). Uygulamaya ait bir sürecin ağa
+  açık bir kapı (port) açması ya da dışarıdan bağlantı kabul etmesi her zaman engellenir. Kurulum/indirme sürerken yalnızca
+  kurulum araçlarına izin verir.
+- **Sürüm imzası:** sürümlerdeki `SHA256SUMS.txt` geliştiricinin özel anahtarıyla imzalanır; Kurulum.bat ve uygulama içi güncelleme
+  imzayı doğrular. GitHub hesabı ele geçirilse bile imzasız ya da sahte imzalı bir sürüm sorulmadan kurulmaz (uygulama içi
+  güncelleme hiç başlamaz). Anahtar parmak izi: **`E6FE F1B0 583F 00E8 588D D422 6E02 2FDA`** (Kurulum.bat kurulum sırasında gösterir).
 
 - Sunucu yalnızca **yerel** isteklere yanıt verir; başka sitelerden gelen istekler ve çerçeve içine gömme reddedilir.
   Uygulamayı ağa / internete açmayın (uzaktan erişim için parola, HTTPS ve VPN gerekir; bu sürümde yoktur).
@@ -346,7 +358,8 @@ It is a standalone application: installing and using it requires no AI assistant
   **text-to-speech** (EMA Lightning, Antalia, Supertonic, Ahenk, OmniVoice, Piper, Kokoro), **music & SFX** (MusicGen Small, AudioLDM-S),
   **video** (AnimateDiff, Wan 2.1 1.3B; GPU recommended), optional **cloud models with your own API key**, and an optional file-based **automation queue**.
 - **Install:** download `Kurulum.bat` from Releases and run it. It installs to `%USERPROFILE%\YerelAIStudyosu`, another folder or a USB drive
-  (warns about FAT32's 4 GB file limit), verifies the release zip against `SHA256SUMS.txt`, and starts the app. No AI assistant, account or extra
+  (warns about FAT32's 4 GB file limit), verifies the release zip against `SHA256SUMS.txt` (signed from 1.0.4 on; key fingerprint
+  `E6FE F1B0 583F 00E8 588D D422 6E02 2FDA`), and starts the app. No AI assistant, account or extra
   software is needed. The first-run wizard pre-selects a tested model set (Gemma 4 E4B, Whisper small q5_1, EMA Turkish TTS, CyberRealistic V8,
   MusicGen Small, AudioLDM-S, AnimateDiff; ~13 GB) with alternatives listed below it, per-model hardware notes (integrated-GPU shared memory
   is not counted as VRAM) and pinned, SHA256-verified downloads.

@@ -256,7 +256,7 @@ const GIZLI_KALIPLAR = [
   { ad: "OpenRouter anahtarı", r: /\bsk-or-v1-[a-f0-9]{40,}/g },
   { ad: "AWS erişim anahtarı", r: /\bAKIA[0-9A-Z]{16}\b/g },
   { ad: "Slack jetonu", r: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { ad: "Özel anahtar", r: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g },
+  { ad: "Özel anahtar", r: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
   { ad: "Gömülü Bearer jetonu", r: /Bearer\s+[A-Za-z0-9._~+/-]{24,}={0,2}/g },
   { ad: "Anahtar ataması", r: /\b(?:api[_-]?key|apikey|secret|token|password|parola|sifre)\s*[:=]\s*["'][A-Za-z0-9_\-.]{16,}["']/gi },
 ];
