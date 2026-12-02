@@ -211,6 +211,14 @@ module.exports = function ozellikAltyapisi({ ROOT, pathInside, log = console.log
     return Boolean(onceki && onceki.kurulu);
   }
 
+  // Ortak taşınabilir Python'a aynı anda tek pip işlemi yazsın (özellik kurulumu, ilk kurulum EMA, paket güncellemesi)
+  let pipZinciri = Promise.resolve();
+  let pipMesgul = 0;
+  function pipKilidi(fn) {
+    const sonuc = pipZinciri.then(async () => { pipMesgul += 1; try { return await fn(); } finally { pipMesgul -= 1; } });
+    pipZinciri = sonuc.catch(() => {});
+    return sonuc;
+  }
   let kurulum = { aktif: false, id: "", asama: "", gunluk: [], hata: null, bitti: null };
   const kurulumSirasi = [];
   async function ozellikKur(id) {
@@ -222,7 +230,7 @@ module.exports = function ozellikAltyapisi({ ROOT, pathInside, log = console.log
     }
     kurulum = { aktif: true, id, asama: "Hazırlanıyor", gunluk: [], hata: null, bitti: null, baslangic: Date.now() };
     const satir = (s) => { kurulum.gunluk.push(s); if (kurulum.gunluk.length > 60) kurulum.gunluk.shift(); };
-    (async () => {
+    pipKilidi(async () => {
       try {
         kurulum.asama = "Python hazırlanıyor";
         await pythonHazirla(satir);
@@ -256,7 +264,7 @@ module.exports = function ozellikAltyapisi({ ROOT, pathInside, log = console.log
       }
       const sonraki = kurulumSirasi.shift();
       if (sonraki) ozellikKur(sonraki).catch(() => {});
-    })();
+    }).catch(() => {});
     return { basladi: true };
   }
 
@@ -458,9 +466,11 @@ module.exports = function ozellikAltyapisi({ ROOT, pathInside, log = console.log
     const id = ++c.sayac;
     try {
       return await new Promise((resolve, reject) => {
-        c.bekleyen.set(id, { resolve, reject });
+        let zaman = null;
+        c.bekleyen.set(id, { resolve: (v) => { clearTimeout(zaman); resolve(v); }, reject: (e) => { clearTimeout(zaman); reject(e); } });
         c.proc.stdin.write(JSON.stringify({ ...istek, id }) + "\n", "utf8");
-        if (secenekler.zamanAsimiMs) setTimeout(() => { if (c.bekleyen.has(id)) { c.bekleyen.delete(id); reject(new Error("İşlem zaman aşımına uğradı")); } }, secenekler.zamanAsimiMs);
+        // Zaman aşımında çalışan kapatılır: Python o işi sürdürmeye devam eder ve sonraki istekler arkasında beklerdi
+        if (secenekler.zamanAsimiMs) zaman = setTimeout(() => { if (c.bekleyen.has(id)) { c.bekleyen.delete(id); calisanKapat(c); reject(new Error("İşlem zaman aşımına uğradı; çalışan yeniden başlatılacak")); } }, secenekler.zamanAsimiMs);
       });
     } finally {
       c.zamanlayici = setTimeout(() => { if (c.bekleyen.size === 0) calisanKapat(c); }, c.bostaMs);
@@ -496,7 +506,7 @@ module.exports = function ozellikAltyapisi({ ROOT, pathInside, log = console.log
 
   return {
     OZELLIKLER, PAKETLER, KLASORLER, PYTHON, kurulumPython,
-    ozellikKuruluMu, kuruluBiliniyorMu, ozellikKur, kurulumDurumu: () => ({ ...kurulum, sira: [...kurulumSirasi] }),
+    ozellikKuruluMu, kuruluBiliniyorMu, ozellikKur, kurulumDurumu: () => ({ ...kurulum, sira: [...kurulumSirasi] }), pipKilidi, pipMesgulMu: () => pipMesgul > 0,
     paketKuruluMu, paketIndir, paketDurumu: () => ({ ...paketDurumu }),
     calisanIstek, calisanDurdur, calisanDurumu, calisanCanliTut, hepsiniKapat, hfAnahtari,
   };

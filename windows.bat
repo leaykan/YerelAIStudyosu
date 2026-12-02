@@ -77,8 +77,8 @@ pause >nul
 
 :: Clear old managed backend processes before setup so app/tools/node-win can be replaced.
 :: Do not kill the frontend port; launch will select a free frontend port automatically.
-for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":8080 "') do taskkill /f /pid %%a >nul 2>nul
-for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":%LLM_PORT% "') do taskkill /f /pid %%a >nul 2>nul
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":8080 " ^| findstr /I "LISTENING"') do taskkill /f /pid %%a >nul 2>nul
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":%LLM_PORT% " ^| findstr /I "LISTENING"') do taskkill /f /pid %%a >nul 2>nul
 
 powershell -ExecutionPolicy Bypass -File "%SETUP%"
 if errorlevel 1 (
@@ -120,8 +120,8 @@ if not "%FRONTEND_PORT%"=="%REQUESTED_FRONTEND_PORT%" echo  Arayuz portu %REQUES
 
 :: Clear managed backend ports to prevent stale API conflicts.
 echo  Arka plan portu 8080 ve metin portu %LLM_PORT% temizleniyor...
-for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":8080 "') do taskkill /f /pid %%a >nul 2>nul
-for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":%LLM_PORT% "') do taskkill /f /pid %%a >nul 2>nul
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":8080 " ^| findstr /I "LISTENING"') do taskkill /f /pid %%a >nul 2>nul
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":%LLM_PORT% " ^| findstr /I "LISTENING"') do taskkill /f /pid %%a >nul 2>nul
 
 :: Start frontend server + backend manager (serve.cjs manages sd-vulkan.exe)
 echo  Yerel AI Studyosu baslatiliyor...

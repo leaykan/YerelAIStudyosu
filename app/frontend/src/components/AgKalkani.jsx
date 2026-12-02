@@ -63,7 +63,10 @@ async function izinVer(u, showConfirm, showAlert, setD) {
     title: "Bu programın internete çıkmasına izin verilsin mi?",
     message: `${u.motor || u.program}${u.model ? ` (model: ${u.model})` : ""}\nProgram: ${u.yol || u.program}\n\n`
       + "İzin verilirse bu program bundan sonra internete çıkabilir: kalkan kuralı kaldırılır, gözcü onu durdurmaz. "
-      + "İzin bu programı kullanan TÜM motorları kapsar (ör. python.exe için bütün Python motorları). Program dosyası değişirse (güncelleme) izin kendiliğinden geçersiz olur. "
+      + (u.ortakYorumlayici
+        ? `DİKKAT: ${u.program} ortak bir yorumlayıcıdır. Bu izin onu kullanan BÜTÜN motorları (bugün kurulu olanlar ve ileride kuracağınız modeller dahil) internete açar; bu motorlar için ağ kalkanı fiilen kapanır. Ağ gözcüsü onları da artık durdurmaz. `
+        : "İzin bu programı kullanan tüm motorları kapsar. ")
+      + "Program dosyası değişirse (güncelleme) izin kendiliğinden geçersiz olur. "
       + "İzni Ayarlar > Ağ kalkanı bölümünden geri alabilirsiniz.\n\nBu kararın sorumluluğu size aittir. Windows yönetici izni istenecek.",
     confirmLabel: "Sorumluluğu kabul ediyorum, izin ver", cancelLabel: "Vazgeç", danger: true,
   });

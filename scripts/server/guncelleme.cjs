@@ -567,12 +567,14 @@ module.exports = function modelGuncelleme(ctx) {
 
   async function pipGuncelle(g) {
     // Bir özellik kurulumu sürüyorsa reddetmek yerine bitmesi beklenir (ilk kurulum sihirbazı indirirken olur)
-    if (OZ.kurulumDurumu && OZ.kurulumDurumu().aktif) {
+    if (!g._kilitli && OZ.kurulumDurumu && OZ.kurulumDurumu().aktif) {
       const bekleyenIs = A.aktifIs();
       if (bekleyenIs) bekleyenIs.asama = "Bir özellik kurulumu sürüyor; bitmesi bekleniyor";
       gunluk(`${g.ad}: özellik kurulumu bitene kadar bekleniyor`);
       while (OZ.kurulumDurumu().aktif) await new Promise((r) => setTimeout(r, 5000));
     }
+    // Kurulum, doğrulama ve gerekirse geri alma, ortak Python'un pip kilidi altında (başka bir pip işlemiyle çakışmasın)
+    if (!g._kilitli && OZ && typeof OZ.pipKilidi === "function") return OZ.pipKilidi(() => pipGuncelle({ ...g, _kilitli: true }));
     // Doğrulama yalnızca bu bilgisayarda KURULU özelliklerin modülleriyle yapılır (kurulu olmayan bir özelliğin
     // modülü — ör. Antalia kurulmamışken antalia_mini — içe aktarılamaz ve güncellemeyi boşuna geri aldırırdı)
     const kurulu = new Set();

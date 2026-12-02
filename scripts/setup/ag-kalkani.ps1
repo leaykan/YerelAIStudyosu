@@ -48,6 +48,29 @@ function IzinleriOku {
 function IzinleriYaz($liste) {
     Set-Content -LiteralPath $izinYolu -Value (ConvertTo-Json -InputObject @($liste) -Compress -Depth 3) -Encoding UTF8
 }
+# Korumalı klasör: sahibi Yöneticiler; Yöneticiler ve SYSTEM tam yetkili, Kullanıcılar yalnızca okur/çalıştırır.
+# Klasör önceden başka biri tarafından oluşturulmuş olsa bile sahiplik ve izinler sıfırlanır.
+function GuvenliKlasorHazirla {
+    New-Item -ItemType Directory -Force -Path $guvenliKlasor | Out-Null
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetOwner((New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'))
+    $acl.SetAccessRuleProtection($true, $false)
+    $miras = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+    $yayilim = [Security.AccessControl.PropagationFlags]::None
+    foreach ($hak in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+        $sid = New-Object Security.Principal.SecurityIdentifier $hak[0]
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, $hak[1], $miras, $yayilim, 'Allow')))
+    }
+    Set-Acl -LiteralPath $guvenliKlasor -AclObject $acl
+    # İçerideki dosyalar da aynı izinleri miras alsın (önceden yazılmış dosyalardaki açık izinler kaldırılır)
+    Get-ChildItem -LiteralPath $guvenliKlasor -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        $d = Get-Acl -LiteralPath $_.FullName
+        $d.SetOwner((New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'))
+        $d.SetAccessRuleProtection($false, $false)
+        foreach ($k in @($d.Access | Where-Object { -not $_.IsInherited })) { [void]$d.RemoveAccessRuleSpecific($k) }
+        Set-Acl -LiteralPath $_.FullName -AclObject $d
+    }
+}
 function KendiniKopyala {
     # SYSTEM görevi korumalı kopyayı çalıştırır; izin listesini bilen güncel sürüm orada olmalı
     if ($PSCommandPath -and (Test-Path -LiteralPath $guvenliKlasor) -and ([IO.Path]::GetFullPath($PSCommandPath) -ne [IO.Path]::GetFullPath($guvenliBetik))) {
@@ -124,7 +147,7 @@ try {
             $h = (Get-FileHash -LiteralPath $Program -Algorithm SHA256).Hash.ToLowerInvariant()
             $liste += [pscustomobject]@{ program = $Program; sha256 = $h; tarih = (Get-Date).ToUniversalTime().ToString('o'); aciklama = $Aciklama }
         }
-        New-Item -ItemType Directory -Force -Path $guvenliKlasor | Out-Null
+        GuvenliKlasorHazirla
         IzinleriYaz $liste
         KendiniKopyala
         $n = Esitle
@@ -145,17 +168,7 @@ try {
         exit 0
     }
     if ($Islem -eq 'Kur') {
-        New-Item -ItemType Directory -Force -Path $guvenliKlasor | Out-Null
-        # Korumalı klasör: Yöneticiler ve SYSTEM tam yetkili, Kullanıcılar yalnızca okur/çalıştırır
-        $acl = New-Object Security.AccessControl.DirectorySecurity
-        $acl.SetAccessRuleProtection($true, $false)
-        $miras = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
-        $yayilim = [Security.AccessControl.PropagationFlags]::None
-        foreach ($hak in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
-            $sid = New-Object Security.Principal.SecurityIdentifier $hak[0]
-            $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, $hak[1], $miras, $yayilim, 'Allow')))
-        }
-        Set-Acl -LiteralPath $guvenliKlasor -AclObject $acl
+        GuvenliKlasorHazirla
         if ($PSCommandPath -and ([IO.Path]::GetFullPath($PSCommandPath) -ne [IO.Path]::GetFullPath($guvenliBetik))) {
             Copy-Item -LiteralPath $PSCommandPath -Destination $guvenliBetik -Force
         }

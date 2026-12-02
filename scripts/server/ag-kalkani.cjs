@@ -183,7 +183,9 @@ module.exports = function agKalkani(ctx) {
     const olaylar = [];
     // Dinlenen portlar (gelen bağlantıyı giden bağlantıdan ayırmak için)
     const dinlenen = new Set(dinleyiciler.filter((d) => d.P === "TCP").map((d) => `${Number(d.OwningProcess)}:${Number(d.LocalPort)}`));
-    // 1) Açık kapı: uygulamaya ait bir süreç yalnızca bu bilgisayara değil, ağa açık bir portu dinliyor
+    // 1) Açık kapı: uygulamaya ait bir süreç yalnızca bu bilgisayara değil, ağa açık bir TCP portunu dinliyor.
+    //    UDP bilinçli olarak denetlenmez: Windows'ta giden istemci UDP soketleri de 0.0.0.0'a bağlı görünür ve gerçek bir
+    //    dinleyiciden ayırt edilemez (kurulum araçları yanlışlıkla durdurulurdu).
     for (const d of dinleyiciler) {
       const s = soy.get(Number(d.OwningProcess));
       // Yalnızca bu bilgisayara (127.0.0.1 / ::1) açık dinleme normaldir; 0.0.0.0 / :: ya da ağ adresi ağa açıktır
@@ -255,7 +257,7 @@ module.exports = function agKalkani(ctx) {
     if (!WIN || gozcuCalisiyor) return;
     gozcuCalisiyor = true;
     try {
-      const r = await ps("$ErrorActionPreference='SilentlyContinue'; $p = @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,@{n='T';e={ if ($_.CreationDate) { [long](($_.CreationDate.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds) } else { 0 } }}); $c = @(Get-NetTCPConnection -State Established,SynSent | Where-Object { $_.RemoteAddress -notmatch '^(127\\.|::1$|0\\.0\\.0\\.0$|::$|::ffff:127\\.)' } | Select-Object OwningProcess,LocalAddress,LocalPort,RemoteAddress,RemotePort); $l = @(@(Get-NetTCPConnection -State Listen | Select-Object OwningProcess,LocalAddress,LocalPort,@{n='P';e={'TCP'}}) + @(Get-NetUDPEndpoint | Select-Object OwningProcess,LocalAddress,LocalPort,@{n='P';e={'UDP'}})); @{ p = $p; c = $c; l = $l } | ConvertTo-Json -Compress -Depth 3", 45000);
+      const r = await ps("$ErrorActionPreference='SilentlyContinue'; $p = @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,@{n='T';e={ if ($_.CreationDate) { [long](($_.CreationDate.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds) } else { 0 } }}); $c = @(Get-NetTCPConnection -State Established,SynSent | Where-Object { $_.RemoteAddress -notmatch '^(127\\.|::1$|0\\.0\\.0\\.0$|::$|::ffff:127\\.)' } | Select-Object OwningProcess,LocalAddress,LocalPort,RemoteAddress,RemotePort); $l = @(Get-NetTCPConnection -State Listen | Select-Object OwningProcess,LocalAddress,LocalPort,@{n='P';e={'TCP'}}); @{ p = $p; c = $c; l = $l } | ConvertTo-Json -Compress -Depth 3", 45000);
       let v;
       try { v = JSON.parse(String(r.cikti).trim()); } catch (_) { return; }
       const kurulumda = (() => { try { return !!kurulumSuruyor(); } catch (_) { return false; } })();
@@ -295,7 +297,9 @@ module.exports = function agKalkani(ctx) {
         const u = { id: crypto.randomBytes(5).toString("hex"), anahtar, tur, zaman: new Date().toISOString(), program, yol: goreli, motor: tanim.motor, model: tanim.model, betik: tanim.betik,
           adres: o.adres, port: o.port, yer, baslik, ayrinti, durduruldu: Boolean(s), okundu: false,
           // İzin yalnızca dışarı çıkış için verilebilir; açık kapı ve dışarıdan giriş her zaman engellenir
-          izinVerilebilir: tur === "cikis" && Boolean(yol), _tamYol: yol };
+          izinVerilebilir: tur === "cikis" && Boolean(yol), _tamYol: yol,
+          // python.exe gibi ortak yorumlayıcıya izin, o yorumlayıcıyı kullanan TÜM motorları internete açar
+          ortakYorumlayici: /^(python|pythonw|python3|node|pwsh|powershell|cmd)\.exe$/i.test(String(program)) };
         uyarilar.push(u);
         if (uyarilar.length > 50) uyarilar.shift();
         motorGunlugu(`[ağ gözcüsü] UYARI: ${baslik} — ${ayrinti.join("; ")}${s ? "; süreç durduruldu" : ""}`);

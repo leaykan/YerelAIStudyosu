@@ -770,6 +770,9 @@ module.exports = function ilkKurulumAltyapisi(ctx) {
     if (!WINDOWS) throw new Error("EMA otomatik kurulumu şimdilik yalnızca Windows'ta.");
     // Aynı taşınabilir Python'a eşzamanlı pip yazılmasın: Model Yöneticisi'nden başlatılmış bir kurulum varsa bekle
     await mesgulBitsin(() => Boolean(OZ && OZ.kurulumDurumu && OZ.kurulumDurumu().aktif), "Başka bir ses motoru kurulumunun bitmesi bekleniyor…");
+    // pip işlemleri ortak Python'un pip kilidi altında (özellik kurulumu / paket güncellemesiyle aynı anda yazılmasın)
+    const kilitle = (fn) => (OZ && typeof OZ.pipKilidi === "function" ? OZ.pipKilidi(fn) : fn());
+    await kilitle(async () => {
     await pythonHazirla();
     iptalMi();
     // Sürümler sabit, yalnızca hazır paket (ozellikler.cjs'teki Ahenk adımlarıyla aynı)
@@ -783,6 +786,7 @@ module.exports = function ilkKurulumAltyapisi(ctx) {
       const r = await calistir(kurulumPython(), ["-m", "pip", "install", "--no-warn-script-location", ...adimlar[i]], { env: pipEnv(), zamanAsimiMs: 60 * 60 * 1000 });
       if (r.kod !== 0) throw new Error("pip hatası: " + sonSatirlar(r.cikti, 4));
     }
+    });
     kuyruk.asama = "EMA: ses modeli indiriliyor (~34 MB) ve deneniyor";
     fs.mkdirSync(EMA_KLASOR, { recursive: true });
     const deneme = path.join(EMA_KLASOR, "deneme.wav");

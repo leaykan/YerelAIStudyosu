@@ -513,6 +513,11 @@ try {
                 $imzaDosyasi = ''
                 if ($imzaVarligi) { $imzaDosyasi = Join-Path $tmpKok 'ozet.txt.sig'; Indir $imzaVarligi.browser_download_url $imzaDosyasi $imzaVarligi.name }
                 ImzaDenetle $ozetDosyasi $imzaDosyasi
+                # Sürüme düşürme koruması: imzalı sürümde paket adı etiketle aynı olmalı (eski imzalı paket yeni etiketle kurulamaz)
+                $etiketSurum = ([string]$surum.tag_name) -replace '^[vV]', ''
+                if ($ImzaModulus -and $imzaDosyasi -and $zipAdi -ne "$PaketOneki-$etiketSurum.zip") {
+                    throw "Paket adı ($zipAdi) sürüm etiketiyle ($($surum.tag_name)) uyuşmuyor; kurulum durduruldu (eski bir sürüme düşürme denemesi olabilir)."
+                }
                 $beklenenOzet = OzetBul ([IO.File]::ReadAllText($ozetDosyasi)) $zipAdi
                 $ozetKaynagi = $ozetVarligi.name
             }

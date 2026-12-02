@@ -5786,7 +5786,8 @@ function startImageBackendDownload(backendId, redirectCount = 0, redirectUrl = "
     response.on("data", (chunk) => {
       downloadedBytes += chunk.length;
       downloadState.downloadedBytes = downloadedBytes;
-      fileStream.write(chunk);
+      // Geri basınç: yavaş disk/USB yazamıyorsa indirme beklesin (aksi hâlde GB'larca veri bellekte birikir)
+      if (!fileStream.write(chunk)) { response.pause(); fileStream.once("drain", () => response.resume()); }
       const now = Date.now();
       const elapsed = (now - lastTime) / 1000;
       if (elapsed >= 0.5) {
@@ -5903,11 +5904,21 @@ function huggingFaceAdresiMi(adres) {
   } catch (_) { return false; }
 }
 
+// Model indirmesi: aynı anda yalnızca bir indirme (yönlendirme devamı ve varsayılan model kuyruğu hariç).
+// Meşgulse false döner. Yalnızca https ve herkese açık adresler (yerel ağ / bu bilgisayar adreslerine istek yapılmaz).
 function startModelDownload(url, overrideFilename = null, targetDir = MODELS, kind = "image", redirectCount = 0) {
-  if (downloadState.active && !overrideFilename) {
+  if (downloadState.active && redirectCount === 0 && !defaultModelsQueue) {
     console.log("  [download] Zaten bir model indiriliyor");
-    return;
+    return false;
   }
+  try {
+    const h = new URL(String(url || "")).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || /^(::1?|f[cd][0-9a-f]{2}:|fe80:)/.test(h) || /^\d+$/.test(h)) {
+      downloadState = { ...downloadState, active: false, error: "Yerel ağ ya da bu bilgisayar adreslerinden indirme yapılmaz." };
+      console.log("  [download] Reddedildi (yerel adres):", url);
+      return false;
+    }
+  } catch (_) {}
 
   // Convert HuggingFace viewer URL (/blob/) to direct download URL (/resolve/)
   if (url.includes("huggingface.co") && url.includes("/blob/")) {
@@ -6026,7 +6037,8 @@ function startModelDownload(url, overrideFilename = null, targetDir = MODELS, ki
     response.on("data", (chunk) => {
       downloadedBytes += chunk.length;
       downloadState.downloadedBytes = downloadedBytes;
-      fileStream.write(chunk);
+      // Geri basınç: yavaş disk/USB yazamıyorsa indirme beklesin (aksi hâlde GB'larca veri bellekte birikir)
+      if (!fileStream.write(chunk)) { response.pause(); fileStream.once("drain", () => response.resume()); }
 
       const now = Date.now();
       const elapsed = (now - lastTime) / 1000;
@@ -9146,7 +9158,7 @@ async function anaIstekIsleyici(req, res) {
     if (!url || !filename || !filename.toLowerCase().endsWith(".bin")) {
       return json(res, 400, { ok: false, error: "Bir konusma modeli .bin URL'i veya katalog model kimligi gereklidir." });
     }
-    startModelDownload(url, filename, SPEECH_MODELS, "speech");
+    if (startModelDownload(url, filename, SPEECH_MODELS, "speech") === false) return json(res, 409, { ok: false, error: downloadState.error || "Başka bir indirme sürüyor." });
     return json(res, 200, { ok: true, message: "Speech model download started", filename });
   }
 
@@ -10467,7 +10479,7 @@ async function getLlmfitRecommendations(useCase = "chat", limit = 10) {
     if (!isModelFile(urlDosyaAdi) || /\.zip$/i.test(urlDosyaAdi) || urlDosyaAdi.startsWith(".")) {
       return json(res, 400, { ok: false, error: "Adres bir görsel modeli dosyasını (.safetensors, .gguf, .ckpt) göstermeli." });
     }
-    startModelDownload(String(url));
+    if (startModelDownload(String(url)) === false) return json(res, 409, { ok: false, error: downloadState.error || "Başka bir indirme sürüyor." });
     return json(res, 200, { ok: true, message: "Download started" });
   }
 
@@ -10487,7 +10499,7 @@ async function getLlmfitRecommendations(useCase = "chat", limit = 10) {
       const projector = body.projectorUrl && body.projectorFilename
         ? { url: String(body.projectorUrl), filename: path.basename(String(body.projectorFilename)) }
         : await resolveHuggingFaceProjector(directUrl, filename);
-      startModelDownload(directUrl, filename, LLM_MODELS, "text");
+      if (startModelDownload(directUrl, filename, LLM_MODELS, "text") === false) return json(res, 409, { ok: false, error: downloadState.error || "Başka bir indirme sürüyor." });
       return json(res, 200, {
         ok: true,
         message: "Text model download started",

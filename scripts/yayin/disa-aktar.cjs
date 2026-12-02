@@ -159,7 +159,8 @@ if (PAKET) {
   if (path.parse(PAKET).root === PAKET) dur("Paket klasörü bir sürücü kökü olamaz.");
   if (fs.existsSync(PAKET)) {
     // Yalnızca bu betiğin daha önce oluşturduğu paket klasörü yeniden yazılır (başka dosyalar silinmez)
-    const bizim = (ad) => ad === PAKET_ISARETI || ad === "Kurulum.bat" || ad === "SHA256SUMS.txt" || (ad.startsWith(PAKET_ONEKI) && ad.endsWith(".zip"));
+    // SHA256SUMS.txt.sig: imza (scripts/yayin/imza.cjs); surum-aciklamasi.md: sürüm notu (elle yazılır, dokunulmaz)
+    const bizim = (ad) => ad === PAKET_ISARETI || ad === "Kurulum.bat" || ad === "SHA256SUMS.txt" || ad === "SHA256SUMS.txt.sig" || ad === "surum-aciklamasi.md" || (ad.startsWith(PAKET_ONEKI) && ad.endsWith(".zip"));
     const icerik = fs.readdirSync(PAKET);
     const yabanci = icerik.filter((ad) => !bizim(ad));
     if (yabanci.length) dur(`Paket klasöründe başka dosyalar var: ${yabanci.slice(0, 5).join(", ")}\n  Boş ya da yeni bir klasör verin.`);
@@ -695,6 +696,9 @@ if (PAKET) {
     // Eski zip'ler (yukarıda --zorla ile onaylandı) ve önceki dosyalar temizlenir; yabancı dosya olmadığı denetlendi
     if (ad.startsWith(PAKET_ONEKI) && ad.endsWith(".zip")) fs.rmSync(path.join(PAKET, ad), { force: true });
   }
+  // Paket yeniden üretilince SHA256SUMS.txt değişir; eski imza artık geçersizdir, yanlışlıkla yüklenmesin diye silinir
+  const eskiImza = fs.existsSync(path.join(PAKET, "SHA256SUMS.txt.sig"));
+  fs.rmSync(path.join(PAKET, "SHA256SUMS.txt.sig"), { force: true });
   const zipAdi = `${PAKET_ONEKI}-${SURUM.surum}.zip`;
   const cikis = path.join(PAKET, zipAdi);
   zipYaz(cikis, "YerelAIStudyosu", kopyalanan);
@@ -712,7 +716,10 @@ if (PAKET) {
   console.log(yesil(`    Kurulum.bat`));
   console.log(`\n  Yerel deneme: bu klasördeki Kurulum.bat'ı çift tıklayın; "Yerel paketten kuruluyor" yazmalı ve SHA256 doğrulanmalı.`);
   if (deneme || DEPO_YER_TUTUCU) console.log(sari(`  DENEME PAKETİ: GitHub'a yüklemeyin${DEPO_YER_TUTUCU ? " (depo yer tutucu; internetten kurulum çalışmaz)" : ""}.`));
-  else console.log(`  GitHub sürümü (${DEPO.tam}): bu üç dosyayı (zip, SHA256SUMS.txt, Kurulum.bat) sürüme ekleyin.`);
+  else {
+    console.log(sari(`  İMZALANMADI${eskiImza ? " (eski imza silindi: paket değişti)" : ""}: önce "node scripts/yayin/imza.cjs imzala <paket klasörü> <özel anahtar>" (ya da github-yayin\\2-surumu-imzala.bat) çalıştırın.`));
+    console.log(`  GitHub sürümü (${DEPO.tam}): imzaladıktan sonra dört dosyayı (zip, SHA256SUMS.txt, SHA256SUMS.txt.sig, Kurulum.bat) sürüme ekleyin.`);
+  }
 }
 
 if (zipYolu) {

@@ -97,6 +97,12 @@ module.exports = function uygulamaGuncelleme(ctx) {
         if (!gecerli) throw new Error("Sürüm imzası GEÇERSİZ; güncelleme durduruldu. Bu sürüm geliştiricinin anahtarıyla imzalanmamış olabilir.");
       }
       const ozetler = ozetHam.toString("utf8");
+      // Sürüme düşürme koruması: imzalı özet dosyası bu etiketin paketini (YerelAIStudyosu-<sürüm>.zip) içermeli. Böylece
+      // ele geçirilmiş bir hesap, eski ama gerçekten imzalı bir sürümü yeni bir etiketle yayınlayıp kurduramaz.
+      const kacis = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (!new RegExp(`^[a-f0-9]{64}\\s+\\*?YerelAIStudyosu-${kacis(s.surum)}\\.zip\\s*$`, "im").test(ozetler)) {
+        throw new Error(`İmzalı özet dosyası ${s.etiket} sürümünün paketini içermiyor; güncelleme durduruldu (eski bir sürüme düşürme denemesi olabilir).`);
+      }
       const bat = await indir(s.kurulum, 2 * 1024 * 1024);
       const m = ozetler.match(/^([a-f0-9]{64})\s+\*?Kurulum\.bat\s*$/im);
       if (!m) throw new Error("SHA256SUMS.txt içinde Kurulum.bat özeti yok.");

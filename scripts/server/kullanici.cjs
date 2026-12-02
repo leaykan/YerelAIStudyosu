@@ -231,7 +231,14 @@ module.exports = function kullaniciAltyapisi(ctx) {
 
   // -- Üretim sahipliği (görsel, müzik, video, ses çıktıları) ---------------------
   // Yeni üretimlere üretimi başlatan kullanıcının kimliği yazılır; sahipsiz (eski) üretimleri yalnızca yönetici görür.
-  const aktifSahip = () => (kurulumVar() ? sonKullaniciId : null);
+  // Sahip, isteği yapan oturumdan (istek bağlamı) alınır; "son görülen kullanıcı" iki kullanıcı aynı anda çalışırken
+  // üretimi yanlış kişiye yazabilirdi. Bağlam yoksa (istek dışı arka plan işi) eski davranış sürer.
+  const aktifSahip = () => {
+    if (!kurulumVar()) return null;
+    const b = BAGLAM.getStore();
+    if (b && b.kurulum !== undefined) return b.id || null;
+    return sonKullaniciId;
+  };
   function gorebilirMi(req, sahip, sahipsizHerkes = false) {
     if (!kurulumVar()) return true;
     const k = oturumKullanicisi(req);

@@ -4,6 +4,31 @@ Bu belge, **Yerel AI Stüdyosu**'nun temel aldığı DD:YZ "Sansürsüz Lokal AI
 neleri değiştirdiğini özetler. Bu çatal leaykan ve Claude (Anthropic) tarafından geliştirildi (Eylül–Kasım 2026); asıl sahip ve ana geliştirici DD:YZ (Tech Jarves)'tir.
 Orijinal geliştirici bu değişiklikleri dilediği gibi kullanabilir.
 
+## 1.0.5
+
+Bu sürümdeki düzeltmeler, ana geliştirici DD:YZ (Tech Jarves) ve Gemini Carbon'un güvenlik inceleme notlarına dayanır.
+
+- **Sürüme düşürme koruması:** imzalı özet dosyası, sürüm etiketiyle aynı adlı paketi (YerelAIStudyosu-<sürüm>.zip) içermek
+  zorunda. Ele geçirilmiş bir hesap eski ama gerçekten imzalı bir sürümü yeni bir etiketle yayınlayıp kurduramaz
+  (Kurulum.bat ve uygulama içi güncelleme).
+- **Ağ gözcüsü:** UDP denetimi kaldırıldı (giden istemci soketleri de 0.0.0.0 görünür; kurulum araçları yanlışlıkla
+  durdurulabiliyordu). Açık kapı denetimi TCP dinleyicileriyle sürüyor.
+- **İzin klasörü:** kalkanın korumalı klasörü her kurulumda ve izin işleminde sahibi Yöneticiler olacak şekilde yeniden
+  ayarlanıyor (klasör önceden başka biri tarafından oluşturulmuş olsa bile).
+- **Ortak yorumlayıcı uyarısı:** python.exe gibi ortak bir programa izin verirken, iznin onu kullanan bütün motorları
+  (ileride kurulacaklar dahil) internete açacağı ayrıca belirtiliyor.
+- **Yayın aracı:** imzalı paket klasörüne yeniden dışa aktarımda eski imza siliniyor ve imzalama hatırlatılıyor.
+- **İndirmeler:** yavaş disk/USB'ye büyük model inerken veri bellekte birikmiyor (yazma beklemesi); aynı anda yalnızca bir
+  indirme yapılıyor; yerel ağ ya da bu bilgisayar adreslerinden indirme yapılmıyor.
+- **Kurulumlar:** özellik kurulumu, ilk kurulum sihirbazının EMA kurulumu ve Python paketi güncellemesi ortak bir kilitle
+  sırayla çalışıyor (aynı Python'a iki pip aynı anda yazmıyor).
+- **Python çalışanları:** zaman aşımına uğrayan işte çalışan kapatılıp bir sonraki istekte temiz açılıyor.
+- **windows.bat:** portu kullanan eski süreç kapatılırken yalnızca o portu DİNLEYEN süreç hedefleniyor (ilgisiz bir
+  programın kapatılması engellendi).
+- **Çoklu kullanıcı:** üretimin sahibi, isteği yapan oturumdan alınıyor; bir kullanıcı başkasının stüdyo işini göremiyor,
+  iptal edemiyor, yeniden üretemiyor (kuyrukta yalnızca sırası görünür).
+- **Arşiv açma (Linux/macOS kurulumu):** hedef klasör dışına çıkan arşiv girdileri ve bağlantılar reddediliyor.
+
 ## 1.0.4
 
 - **Sürüm imzası:** sürümdeki SHA256SUMS.txt geliştiricinin özel anahtarıyla imzalanıyor (SHA256SUMS.txt.sig, RSA-3072).

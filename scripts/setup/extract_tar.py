@@ -5,6 +5,12 @@ import shutil
 import tarfile
 import argparse
 
+def icinde_mi(kok, yol):
+    kok = os.path.realpath(kok)
+    yol = os.path.realpath(yol)
+    return yol == kok or yol.startswith(kok + os.sep)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Extract tar archives, resolving symlinks as copies if symlinks are not supported.")
     parser.add_argument("--archive", required=True, help="Path to the tar archive")
@@ -55,13 +61,36 @@ def main():
                 # Update the member name in-place
                 member.name = stripped_name
 
+                # Güvenlik (tar path traversal): mutlak yol, '..' ve hedef klasör dışına çıkan girdiler reddedilir;
+                # aygıt/FIFO gibi özel dosyalar atlanır
+                if os.path.isabs(member.name) or member.name.startswith(("/", "\\")) or ".." in member.name.replace("\\", "/").split("/"):
+                    raise ValueError(f"Güvensiz arşiv girdisi: {member.name}")
+                if not icinde_mi(dest_dir, os.path.join(dest_dir, member.name)):
+                    raise ValueError(f"Arşiv girdisi hedef klasörün dışına çıkıyor: {member.name}")
+                if member.isdev() or member.isfifo():
+                    continue
+
                 if member.issym() or member.islnk():
+                    # Bağlantı hedefi de hedef klasörün içinde kalmalı
+                    if member.issym():
+                        hedef = os.path.join(dest_dir, os.path.dirname(member.name), member.linkname)
+                    else:
+                        hedef = os.path.join(dest_dir, member.linkname)
+                    if os.path.isabs(member.linkname) or not icinde_mi(dest_dir, hedef):
+                        print(f"Warning: skipping link pointing outside destination: {member.name} -> {member.linkname}", file=sys.stderr)
+                        continue
                     symlinks_dict[member.name] = member.linkname
                 else:
+                    # Dosya izinlerinden setuid/setgid ve diğerlerine yazma bitleri kaldırılır
+                    member.mode = member.mode & 0o755
                     regular_members.append(member)
 
             # Extract regular files and directories first
-            tar.extractall(path=dest_dir, members=regular_members)
+            # Python 3.12+ (ve güvenlik yamalı eski sürümler): ek olarak "data" süzgeci
+            if hasattr(tarfile, "data_filter"):
+                tar.extractall(path=dest_dir, members=regular_members, filter="data")
+            else:
+                tar.extractall(path=dest_dir, members=regular_members)
 
             # Now handle symlinks
             for link_path, link_target in symlinks_dict.items():
@@ -82,6 +111,9 @@ def main():
                     return target_abs
 
                 target_abs = resolve_final_target(full_link_path, link_target)
+                if not icinde_mi(dest_dir, target_abs):
+                    print(f"Warning: skipping link resolving outside destination: {link_path}", file=sys.stderr)
+                    continue
 
                 # Ensure parent directory exists
                 os.makedirs(link_dir, exist_ok=True)

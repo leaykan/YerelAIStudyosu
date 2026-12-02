@@ -945,9 +945,19 @@ module.exports = function studyoAltyapisi(ctx) {
   }
 
   // Genel durum (id verilirse o işin özeti)
-  function durum(id) {
-    if (id) return isOzeti(isler.get(id));
-    return { aktif: isOzeti(aktif), sira: sira.map(isOzeti), kurulum: kurulumDurumu() };
+  // Kullanıcı sınırı: başkasının işini yönetemez; kuyrukta yalnızca sırası görünür, istemi ve sonucu gizlenir
+  function isErisimi(req, is) {
+    if (!is || !req || typeof ctx.gorebilirMi !== "function") return true;
+    return ctx.gorebilirMi(req, is.sahip, !is.sahip);
+  }
+  function isOzetiKime(is, req) {
+    const o = isOzeti(is);
+    if (!o || isErisimi(req, is)) return o;
+    return { ...o, model: "", istem: "", ozgunIstem: "", sonuc: null, hata: o.hata ? "başka bir kullanıcının işi" : null, kaynak: "", baskasinin: true };
+  }
+  function durum(id, req) {
+    if (id) return isOzetiKime(isler.get(id), req);
+    return { aktif: isOzetiKime(aktif, req), sira: sira.map((x) => isOzetiKime(x, req)), kurulum: kurulumDurumu() };
   }
 
   // --------------------------------------------------------------------------
@@ -1097,7 +1107,7 @@ module.exports = function studyoAltyapisi(ctx) {
         json(res, 200, { ok: true, donanim: await donanim(url.searchParams.get("yenile") === "1") });
         return true;
       }
-      if (yol === "/api/studyo/durum" && m === "GET") { json(res, 200, { ok: true, ...durum(url.searchParams.get("id") || "") }); return true; }
+      if (yol === "/api/studyo/durum" && m === "GET") { json(res, 200, { ok: true, ...durum(url.searchParams.get("id") || "", req) }); return true; }
       // Sohbetteki stüdyo kartı: tek işin durumu (+ sunucunun eklediği bilgi, ör. sohbet modelinin geri yüklenmesi)
       const im = /^\/api\/studyo\/is\/([A-Za-z0-9._-]{1,80})(\/yeniden)?$/.exec(yol);
       if (im && !im[2] && m === "GET") {
@@ -1105,12 +1115,14 @@ module.exports = function studyoAltyapisi(ctx) {
         let ek = null;
         try { ek = typeof ctx.isEkBilgi === "function" ? ctx.isEkBilgi(im[1]) : null; } catch (_) {}
         if (!is) { json(res, 404, { ok: false, error: "İş bulunamadı (sunucu yeniden başlamış olabilir).", ek }); return true; }
+        if (!isErisimi(req, is)) { json(res, 403, { ok: false, error: "Bu iş başka bir kullanıcıya ait." }); return true; }
         json(res, 200, { ok: true, is: isOzeti(is), ek });
         return true;
       }
       if (im && im[2] && m === "POST") {
         const g = await readJsonBody(req, res);
         if (!g) return true;
+        if (!isErisimi(req, isler.get(im[1]))) { json(res, 403, { ok: false, error: "Bu iş başka bir kullanıcıya ait." }); return true; }
         const yeni = await yenidenUret(im[1], String(g.model || ""), String(g.taban || ""));
         json(res, 200, { ok: true, is: isOzeti(yeni) });
         return true;
@@ -1162,6 +1174,7 @@ module.exports = function studyoAltyapisi(ctx) {
       if (yol === "/api/studyo/iptal" && m === "POST") {
         const g = await readJsonBody(req, res);
         if (!g) return true;
+        if (!isErisimi(req, isler.get(String(g.id || "")))) { json(res, 403, { ok: false, error: "Başka bir kullanıcının işini iptal edemezsiniz." }); return true; }
         json(res, 200, { ok: isIptal(String(g.id || "")) });
         return true;
       }
