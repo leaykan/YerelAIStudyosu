@@ -16,12 +16,13 @@ export default function UygulamaGuncelleme({ showAlert, showConfirm }) {
   const [yonetici, setYonetici] = useState(false);
   const [mesgul, setMesgul] = useState(false);
   const [basladi, setBasladi] = useState(false);
+  const [sonDenetim, setSonDenetim] = useState(null);
 
   const denetle = useCallback(async (yenile) => {
     setMesgul(true);
     try { setD(await istek(`/api/uygulama/surum${yenile ? "?yenile=1" : ""}`)); }
     catch (err) { setD({ hata: err.message || String(err) }); }
-    finally { setMesgul(false); }
+    finally { setMesgul(false); setSonDenetim(new Date()); }
   }, []);
   useEffect(() => {
     denetle(false);
@@ -63,6 +64,7 @@ export default function UygulamaGuncelleme({ showAlert, showConfirm }) {
             {d.son ? <> · GitHub'daki son sürüm: <b>{d.son.surum}</b>{d.son.tarih ? ` (${new Date(d.son.tarih).toLocaleDateString("tr-TR")})` : ""}</> : null}
           </p>
           {d.hata && <p style={{ ...yazi, color: "var(--md-sys-color-error)" }}>{d.hata}</p>}
+          {sonDenetim && <p style={{ ...yazi, fontSize: "0.76rem", opacity: 0.7 }}>Son denetim: {sonDenetim.toLocaleTimeString("tr-TR")} (GitHub'a en çok dakikada bir sorulur)</p>}
           {d.gelistirme && <p style={{ ...yazi, opacity: 0.8 }}>Bu bir geliştirme kopyası (sürüm dosyası yok); uygulama içinden güncellenmez.</p>}
           {d.yeniVar && d.son && d.son.notlar && (
             <div style={{ fontSize: "0.8rem", whiteSpace: "pre-wrap", maxHeight: 160, overflowY: "auto", padding: "8px 10px", borderRadius: 8, background: "var(--md-sys-color-surface-variant)" }}>{d.son.notlar}</div>

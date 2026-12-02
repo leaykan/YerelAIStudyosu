@@ -5,8 +5,9 @@
 </p>
 
 <p align="center">
-  <strong>Türkçe öncelikli, tamamen kendi bilgisayarınızda çalışan yapay zekâ stüdyosu.</strong><br/>
-  Sohbet asistanı Vega · konuşma tanıma · doğal Türkçe seslendirme · görsel, müzik ve video üretimi — tek pencereden.
+  <strong>Türkçe öncelikli, tamamen kendi bilgisayarınızda çalışan, çok yetenekli (multimodal) yapay zekâ stüdyosu.</strong><br/>
+  Sohbet asistanı · konuşma tanıma · doğal Türkçe seslendirme ve ses klonu · görsel, müzik ve video üretimi — tek pencereden.<br/>
+  Ağ kalkanı ve ağ gözcüsü · şifreli kullanıcı verisi · imzalı sürümler.
 </p>
 
 <p align="center">
@@ -18,6 +19,8 @@
 > Bu proje, **DD:YZ "Sansürsüz Lokal AI Stüdyosu"** (V1/V2, Tech Jarves / DD:YZ, MIT) temel alınarak bağımsız bir depoda geliştirilmektedir.
 > Asıl sahip ve ana geliştirici **DD:YZ (Tech Jarves)**'tir; orijinal emek ve MIT lisansı korunur. **Bu çatal [leaykan](https://github.com/leaykan) ve Claude (Anthropic) tarafından geliştirildi.**
 > Ayrıntılar [Geliştiriciler ve atıflar](#atif) bölümünde.
+
+**İndir:** [son sürüm (Kurulum.bat)](../../releases/latest) · Sürüm imzası anahtar parmak izi: **`E6FE F1B0 583F 00E8 588D D422 6E02 2FDA`**
 
 **Tek başına çalışır.** Kurmak ve kullanmak için hiçbir yapay zekâ asistanı, hesap, abonelik ya da ek program gerekmez:
 `Kurulum.bat`'ı çalıştırın, sihirbazda "İleri" deyin. Sohbet, ses ve görsel modelleri internetten bir kez indirildikten sonra
@@ -44,7 +47,11 @@ uygulama internetsiz de çalışır.
 
 ## <a id="ozellikler"></a>Neler yapabilir?
 
-**Vega ile sohbet** — llama.cpp üzerinde yerel dil modelleri (önerilen: Gemma 4 E4B). Vega gerektiğinde araç kullanır:
+**Tek asistan, birçok yetenek** — asistan yalnızca sohbet etmez; ne istediğinizi anlayıp doğru motoru kendisi çalıştırır
+("bir görsel çiz", "müzik yap", "kısa video üret") ve sonucu sohbete getirir. Asistana dilediğiniz adı verirsiniz (varsayılan: Vega);
+yönetici, her sohbette geçerli **ana direktifleri** belirler. Sohbetler konusuna göre kendiliğinden adlandırılır, adı elle de değiştirilebilir.
+
+**Sohbet** — llama.cpp üzerinde yerel dil modelleri (önerilen: Gemma 4 E4B). Asistan gerektiğinde araç kullanır:
 web araması (siz açtığınızda; haberlerde Google Haberler + DuckDuckGo), hesap makinesi, saat/tarih. Sohbetten doğrudan görsel,
 müzik, ses efekti ve video üretimi isteyebilirsiniz. Sesli sohbet: konuşun, yazıya dökülsün; yanıtlar otomatik okunsun
 (kapatılabilir), "eller serbest" modu, her yanıtın yanında tekrar okuma düğmesi.
@@ -64,19 +71,31 @@ RealESRGAN ile büyütme, img2img.
 
 **Kullanıcılar ve kişisel hafıza** — uygulama ilk açılışta bir **yönetici hesabı** oluşturmanızı ister; yönetici başka kullanıcılar
 ekler, siler ve şifrelerini sıfırlar. Her kullanıcının sohbet geçmişi, üretimleri (görsel, müzik, video, ses) ve kişisel hafızası
-ayrıdır. Vega, sohbetlerden kısa notlar tutarak sizi tanır (adınız, hitap şekliniz, tercihleriniz, projeleriniz); "bunu unutma"
+ayrıdır ve diskte kullanıcının şifresiyle şifrelidir. Asistan, sohbetlerden kısa notlar tutarak sizi tanır (adınız, hitap şekliniz, tercihleriniz, projeleriniz); "bunu unutma"
 dediğiniz bilgiyi anında not eder. Notları Ayarlar'dan görür, düzeltir, silersiniz. Her açılışta ve 15 dakika hareketsizlikten sonra
 şifre istenir. Hepsi yalnızca bu bilgisayarda kalır.
 
 **Bulut modelleri (isteğe bağlı)** — OpenAI, Gemini, Anthropic ya da OpenRouter modellerini **kendi API anahtarınızla** ekleyebilirsiniz.
-Anahtar yalnızca sizin bilgisayarınızda şifreli saklanır; Vega kendiliğinden buluta geçmez, bulut modelleri açıkça etiketlidir.
+Anahtar yalnızca sizin bilgisayarınızda şifreli saklanır; asistan kendiliğinden buluta geçmez, bulut modelleri açıkça etiketlidir.
 
 **Otomasyon kuyruğu (isteğe bağlı, gelişmiş)** — `app/is-kuyrugu/bekleyen/` klasörüne bırakılan JSON iş dosyalarıyla tarayıcısız
 görsel üretimi (kendi betikleriniz ya da Windows Görev Zamanlayıcı için). Normal kullanımda hiçbir şey yapmanız gerekmez ve hiçbir harici
 araca bağlı değildir; klasöre dosya yazan bir şey yoksa kuyruk boşta bekler. Belge: [`app/is-kuyrugu/BENIOKU.md`](app/is-kuyrugu/BENIOKU.md).
 
-**Taşınabilir** — Node.js, Python ve motorlar uygulama klasörüne kurulur; bilgisayara bir şey kurulmaz, yönetici izni gerekmez.
-USB belleğe kurulup başka bir Windows bilgisayarda çalıştırılabilir.
+**Ağ kalkanı ve ağ gözcüsü** — modelleri çalıştıran motorların internete çıkışı Windows Güvenlik Duvarı ile kapatılır; yeni inen
+motorlar da kendiliğinden korunur. Gözcü, uygulamanın başlattığı her süreci sürekli izler: internete çıkmaya, ağa kapı açmaya ya da
+dışarıdan bağlantı kabul etmeye çalışanı **önce durdurur, sonra sorar** ve hangi motorun, hangi modelin, hangi başlatma zinciriyle,
+nereye bağlanmaya çalıştığını raporlar. Yönetici isterse, sorumluluğu kendisinde olmak üzere bir programa internet izni verebilir
+(ağa kapı açma ve dışarıdan giriş ise her zaman engellenir). Web araması yalnızca siz "Web" düğmesiyle izin verdiğinizde,
+uygulamanın kendi sunucusu üzerinden yapılır. Ayrıntılar: [Güvenlik notları](#guvenlik).
+
+**Güvenli güncellemeler** — model güncellemeleri dosya özetleriyle doğrulanır; Python paketlerinde "DENENDİ / DENENMEMİŞ" etiketi ve
+sorumluluk uyarısı vardır, uyumsuz sürümler arka planda denetlenip uyumlu olunca önerilir. Uygulamanın kendisi Ayarlar'dan tek tıkla
+güncellenir; sürümler geliştiricinin anahtarıyla **imzalıdır**, imzasız ya da sahte paket kurulmaz.
+
+**Taşınabilir** — Node.js, Python ve motorlar uygulama klasörüne kurulur; uygulama için yönetici izni gerekmez (yalnızca ağ kalkanı
+kurulurken bir kez Windows izni istenir). Kullanıcı klasörüne, başka bir sürücüye ya da USB belleğe kurulabilir; USB'deki kurulum
+başka bir Windows bilgisayarda da çalışır.
 
 Arayüzün tamamı Türkçedir.
 
@@ -223,9 +242,9 @@ Sihirbaz atlanabilir; her şey sonradan Model Yöneticisi'nden indirilebilir.
 
 ## <a id="kullanim"></a>Kullanım
 
-- **Sohbet**: üstteki model seçiciden modeli yükleyin, Vega'ya yazın ya da mikrofona basıp konuşun. "Web" düğmesi açıkken Vega gerektiğinde arama yapar.
-  Vega'nın sistem mesajını Ayarlar › Metin bölümünden değiştirebilirsiniz.
-- **Görsel**: "Bir uzay istasyonu çiz" gibi isteklerde Vega model seçtirir ve görseli sohbete getirir; ayrıntılı ayarlar için Görsel Stüdyo.
+- **Sohbet**: üstteki model seçiciden modeli yükleyin, asistana yazın ya da mikrofona basıp konuşun. "Web" düğmesi açıkken asistan gerektiğinde arama yapar.
+  Asistanın adını ve sistem mesajını Ayarlar'dan değiştirebilirsiniz.
+- **Görsel**: "Bir uzay istasyonu çiz" gibi isteklerde asistan model seçtirir ve görseli sohbete getirir; ayrıntılı ayarlar için Görsel Stüdyo.
 - **Müzik / Video**: ilgili stüdyo sayfasındaki düğmeyle modelleri kurun; donanımınız yetersizse sayfa uyarır.
 - **Modeller**: Model Yöneticisi'nden indirin, içe aktarın, silin. Bilgisayarınıza uygunluk notları kartlarda yazar.
 
@@ -353,7 +372,9 @@ Kendi deposunda yayımlayanlar `Kurulum.bat`'ın başındaki `$Repo` satırını
 It is based on DD:YZ's MIT-licensed *Sansürsüz Lokal AI Stüdyosu* (V1/V2, Tech Jarves / DD:YZ); this fork was **developed by [leaykan](https://github.com/leaykan) and Claude (Anthropic)**. DD:YZ (Tech Jarves) remains the original owner and main developer.
 It is a standalone application: installing and using it requires no AI assistant, account or subscription.
 
-- **Chat assistant "Vega"** on llama.cpp (recommended: Gemma 4 E4B) with tool use (web search when enabled, calculator, clock) and voice chat.
+- **One assistant, many skills (multimodal):** a chat assistant you name yourself (default "Vega") on llama.cpp (recommended: Gemma 4 E4B) that starts the right engine on request (images, music, video), uses tools (web search only when you enable it, calculator, clock) and supports voice chat.
+- **Network shield & watcher (Windows):** engines are blocked from the internet by Windows Firewall rules; a watcher monitors every process the app starts, **stops first, then asks**, and reports which engine/model tried to connect where. An administrator may allow a program at their own responsibility; opening a port to the network or accepting inbound connections is always blocked.
+- **Signed releases:** `SHA256SUMS.txt` is signed (key fingerprint `E6FE F1B0 583F 00E8 588D D422 6E02 2FDA`); the installer and the in-app updater refuse invalid signatures and downgrades.
 - **Image studio** (stable-diffusion.cpp: SD 1.5 / SDXL / Lightning, fast LCM/Hyper-SD mode, upscaling), **speech-to-text** (Whisper, Seda, Duyu),
   **text-to-speech** (EMA Lightning, Antalia, Supertonic, Ahenk, OmniVoice, Piper, Kokoro), **music & SFX** (MusicGen Small, AudioLDM-S),
   **video** (AnimateDiff, Wan 2.1 1.3B; GPU recommended), optional **cloud models with your own API key**, and an optional file-based **automation queue**.
@@ -366,7 +387,7 @@ It is a standalone application: installing and using it requires no AI assistant
 - **CPU-only reality check** (i5-7200U, 16 GB, no discrete GPU): it works, but slowly. Gemma 4 E4B loads in ~10–16 s, a short sentence is
   transcribed in ~2 s, an SD 1.5 image takes ~10 min (~3 min in fast mode), 15 s of MusicGen Small music ≈ 6 min, and **1 second of video at minimum
   settings ≈ 22 min**. A GPU is recommended for images and especially video.
-- **Local users & personal memory:** an administrator account is created on first launch; each user has separate chats, outputs and a personal memory (Vega remembers your name, how to address you, preferences; notes are editable). Login is required on every start and after 15 minutes of inactivity.
+- **Local users & personal memory:** an administrator account is created on first launch; each user has separate chats, outputs and a personal memory, encrypted on disk with the user's password (the assistant remembers your name, how to address you, preferences; notes are editable). Login is required on every start and after 15 minutes of inactivity.
 - **Privacy:** everything runs locally; no telemetry or online accounts. The internet is used only for downloads, web search you enable, and cloud models you add.
 - **Developers:** DD:YZ (Tech Jarves), original owner and main developer; this fork developed by leaykan and Claude (Anthropic).
 - **License:** MIT (only the original copyright line is kept). Models are downloaded separately under their own licenses; some are non-commercial — see `ATIFLAR.md`.
